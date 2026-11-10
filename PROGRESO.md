@@ -105,16 +105,21 @@ Diferencias con el borrador del ROADMAP §6 que salieron de la demo:
 
 **Interpretación a confirmar:** "mínimo de asistencias para liguilla" = partidos asistidos (pase de lista), no pases de gol. Ambos existen y son configurables.
 
-## Siguiente: API (NestJS), por módulo completo
+## API (rama `feat/base-tecnica`)
 
-1. Autenticación, instancia y usuarios (cookies httpOnly, refresh, OTP, invitaciones, roles, bitácora).
+**Módulo 1 listo: autenticación, instancia, usuarios, invitaciones, bitácora y avisos.** Ver `apps/api/README.md`.
+- 35 pruebas de punta a punta contra PostgreSQL real (seguridad de sesión, bloqueo, códigos, CSRF, roles, invitaciones de staff, DT y jugador con cupo y dorsal).
+- Build de producción (`dist/main.js` + migraciones) verificado arrancando sobre una base nueva.
+
+Siguientes módulos (backend), en orden:
 2. Sedes y canchas (archivos en MinIO, mapa, bloqueos).
 3. Ligas, temporadas y calendario (borrador → publicación con `scheduleSeason`).
-4. Equipos y planteles.
-5. Partidos y cédula.
+4. Equipos y planteles (alta de jugador existente, transferencias, validación).
+5. Partidos y cédula (eventos con `sync_id`, captura rápida, forfeit).
 6. Tabla, liguilla, disciplina y pagos.
 
-Cada módulo conecta su parte del front y borra lo correspondiente de `lib/proto`.
+**Conexión del front:** se hace de una vez cuando los módulos 2 a 6 estén listos. En la demo, ligas, equipos, partidos y pagos
+dependen de las mismas cuentas (DT, árbitro, jugador); conectar solo el login mezclaría usuarios reales con datos de la demo.
 
 ## Pendiente
 
