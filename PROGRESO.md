@@ -116,8 +116,9 @@ Decisión: archivos en volumen local por defecto (MinIO dejó de publicar imáge
 
 **Módulo 3 listo: ligas, temporadas, inscripción con lista de espera, calendario (borrador → publicación) y movimiento de partidos con conflictos.** 66 pruebas de la API.
 
+**Módulo 4 listo: equipos, cuerpo técnico, planteles, validación, transferencias y fichas.** 78 pruebas de la API.
+
 Siguientes módulos (backend), en orden:
-4. Equipos y planteles (alta de jugador existente, transferencias, validación).
 5. Partidos y cédula (eventos con `sync_id`, captura rápida, forfeit).
 6. Tabla, liguilla, disciplina y pagos.
 

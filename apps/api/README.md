@@ -85,5 +85,23 @@ o `STORAGE_DRIVER=s3` para Cloudflare R2, Backblaze B2 o AWS S3 (`S3_BUCKET`, `S
 | `POST /seasons/:id/publish` | Admin | Publica y avisa a DT, árbitros y administradores |
 | `PATCH /matches/:id/schedule` | Admin | Mover o cambiar árbitro con detección de conflictos; publicado exige motivo y avisa |
 
+## Endpoints (módulo 4: equipos y planteles)
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /teams/:id` | Público | Equipo, cuerpo técnico, temporadas y plantel vigente |
+| `PATCH /teams/:id` | Admin o DT/delegado del equipo | Nombre, siglas, colores, escudo |
+| `PUT /teams/:id/staff`, `DELETE /teams/:id/staff/:userId` | Admin | Asignar o quitar DT/delegado (quitar cierra sus sesiones como DT) |
+| `GET /season-teams/:id/roster` | Público (fecha de nacimiento y asistencia solo el cuerpo técnico) | Plantel |
+| `POST /season-teams/:id/roster` | Admin o DT del equipo | Alta de jugador con cuenta (los nuevos, por invitación) |
+| `PATCH /rosters/:id`, `DELETE /rosters/:id` | Admin o DT del equipo | Dorsal, posición, capitán (uno), lesionado; baja |
+| `GET /rosters/pending`, `POST /rosters/:id/validate` | Admin | Registros por validar (foto, cuenta y edad de la categoría) |
+| `POST /rosters/:id/transfer` | Admin | Transferencia dentro de la misma liga, con motivo y dentro del plazo |
+| `GET /players?q=` | Admin, DT | Buscar jugadores con cuenta y sus equipos |
+| `GET /players/:id`, `PATCH /players/:id` | Público; editar el propio jugador o el admin | Ficha (fecha de nacimiento e identificación privadas) |
+
+Reglas: un jugador por equipo y temporada con mensaje “X ya está inscrito en Y en esta liga”; máximo de jugadores;
+plazo de altas y bajas (los pendientes se pueden quitar siempre); edad de la categoría al validar y al dar de alta.
+
 Pendiente para fases siguientes: envío real por WhatsApp/correo (hoy `DevMessenger` escribe los códigos en el log)
 y limpieza de imágenes subidas que nunca se usaron.
