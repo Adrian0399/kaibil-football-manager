@@ -29,6 +29,9 @@ const constraintMessages: Record<string, [string, string]> = {
   team_staff_one_dt: ["equipo_con_dt", "El equipo ya tiene director técnico"],
   matches_field_slot_unique: ["cancha_ocupada", "La cancha ya tiene un partido a esa hora"],
   seasons_one_open_per_league: ["temporada_abierta", "La liga ya tiene una temporada abierta"],
+  fields_venue_name_unique: ["cancha_repetida", "Ya hay una cancha con ese nombre en la sede"],
+  field_blocks_field_date_unique: ["ya_bloqueada", "La cancha ya está bloqueada ese día"],
+  venues_name_unique: ["sede_repetida", "Ya hay una sede con ese nombre"],
 }
 
 type PgError = { code?: string; constraint_name?: string; constraint?: string }

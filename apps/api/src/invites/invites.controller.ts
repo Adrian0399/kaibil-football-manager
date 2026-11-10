@@ -16,6 +16,7 @@ import { AuthService, type Meta } from "../auth/auth.service"
 import { hashPassword } from "../auth/crypto"
 import type { Messenger } from "../auth/messenger"
 import { NotificationsService } from "../notifications/notifications.service"
+import { FilesService } from "../files/files.controller"
 
 const INVITE_DAYS = 14
 const ROLE_LABEL = { admin: "administrador", arbitro: "árbitro", asistente: "capturista", dt: "director técnico", delegado: "delegado", jugador: "jugador", soporte: "soporte" } as const
@@ -29,6 +30,7 @@ export class InvitesService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(AuthService) private readonly auth: AuthService,
     @Inject(NotificationsService) private readonly notifications: NotificationsService,
+    @Inject(FilesService) private readonly files: FilesService,
   ) {}
 
   /**
@@ -134,6 +136,11 @@ export class InvitesService {
       if (inv.usedAt) throw conflict("invitacion_usada", "Esa invitación ya se usó. Si es tuya, entra con tu correo.")
       if (inv.expiresAt < new Date()) throw new AppError(410, "invitacion_vencida", "La invitación venció. Pide una nueva.")
       if (inv.role === "jugador" && !input.birthDate) throw badRequest("datos_invalidos", "Falta la fecha de nacimiento", { birthDate: "Obligatoria para jugadores" })
+      // ROADMAP 4.6: foto obligatoria; el árbitro la usa en el pase de lista
+      if (inv.role === "jugador") {
+        if (!input.photoId) throw badRequest("datos_invalidos", "Falta tu foto", { photoId: "La foto es obligatoria para jugadores" })
+        await this.files.assertFile(input.photoId, "foto_jugador")
+      }
 
       const [user] = await tx.insert(s.users).values({ name: input.name, email: input.email, phone: input.phone, passwordHash }).returning({ id: s.users.id })
       const userId = user!.id

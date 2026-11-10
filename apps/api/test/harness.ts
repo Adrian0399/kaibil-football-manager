@@ -4,6 +4,10 @@ import { createDb, type Database } from "@kaibil/db"
 import { runMigrations } from "@kaibil/db/migrate"
 import { createApp } from "../src/app"
 import { DevMessenger } from "../src/auth/messenger"
+import { FsStorage } from "../src/files/storage"
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { loadEnv } from "../src/env"
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://kaibil:kaibil@localhost:5433/kaibil"
@@ -20,6 +24,7 @@ export async function startHarness() {
   await runMigrations(url)
   const db: Database = createDb(url)
   const messenger = new DevMessenger()
+  const storageDir = await mkdtemp(join(tmpdir(), "kaibil-files-"))
   const env = loadEnv({
     NODE_ENV: "test",
     DATABASE_URL: url,
@@ -29,7 +34,7 @@ export async function startHarness() {
     COOKIE_SECURE: "false",
     MIGRATE_ON_BOOT: "false",
   })
-  const app: NestFastifyApplication = await createApp({ env, db, messenger })
+  const app: NestFastifyApplication = await createApp({ env, db, messenger, storage: new FsStorage(storageDir) })
   const fastify = app.getHttpAdapter().getInstance()
 
   const stop = async () => {
@@ -37,6 +42,7 @@ export async function startHarness() {
     await db.$client.end()
     await admin.unsafe(`drop database if exists ${name} with (force)`)
     await admin.end()
+    await rm(storageDir, { recursive: true, force: true })
   }
   return { app, db, messenger, fastify, stop, client: () => new Client(fastify) }
 }
@@ -52,7 +58,7 @@ export class Client {
   cookies = new Map<string, string>()
   constructor(private readonly fastify: Fastify) {}
 
-  async req(method: "GET" | "POST" | "PATCH" | "DELETE", url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Res> {
+  async req(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Res> {
     const res = await this.fastify.inject({
       method,
       url,
@@ -66,10 +72,35 @@ export class Client {
     const json = res.body ? (() => { try { return JSON.parse(res.body) } catch { return res.body } })() : undefined
     return { status: res.statusCode, body: json, cookies: res.cookies as Cookie[] }
   }
+  /** Sube un archivo como multipart/form-data (campo "file"). */
+  async upload(url: string, data: Buffer, filename = "foto.jpg", mime = "image/jpeg"): Promise<Res> {
+    const boundary = `----kaibil${Date.now()}`
+    const payload = Buffer.concat([
+      Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${mime}\r\n\r\n`),
+      data,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ])
+    return this.req("POST", url, payload, { "content-type": `multipart/form-data; boundary=${boundary}` })
+  }
+
+  /** Respuesta binaria (imágenes). */
+  async raw(url: string) {
+    return this.fastify.inject({ method: "GET", url, headers: this.cookies.size ? { cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ") } : {} })
+  }
+
   get = (url: string): Promise<Res> => this.req("GET", url)
   post = (url: string, body?: unknown, headers?: Record<string, string>): Promise<Res> => this.req("POST", url, body ?? {}, headers)
   patch = (url: string, body?: unknown): Promise<Res> => this.req("PATCH", url, body ?? {})
   del = (url: string): Promise<Res> => this.req("DELETE", url)
+}
+
+/** Imagen JPEG real generada al vuelo, con datos EXIF para comprobar que se borran. */
+export async function jpeg(width = 1200, height = 900) {
+  const sharp = (await import("sharp")).default
+  return sharp({ create: { width, height, channels: 3, background: { r: 200, g: 30, b: 40 } } })
+    .jpeg()
+    .withExif({ IFD0: { Make: "TelefonoPrueba", Model: "GPS-123" } })
+    .toBuffer()
 }
 
 export const ADMIN = { name: "Adrián Olvera", email: "adrian@lastkt.mx", phone: "8180001450", password: "cancha-segura-2026" }

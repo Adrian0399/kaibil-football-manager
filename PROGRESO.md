@@ -111,8 +111,10 @@ Diferencias con el borrador del ROADMAP §6 que salieron de la demo:
 - 35 pruebas de punta a punta contra PostgreSQL real (seguridad de sesión, bloqueo, códigos, CSRF, roles, invitaciones de staff, DT y jugador con cupo y dorsal).
 - Build de producción (`dist/main.js` + migraciones) verificado arrancando sobre una base nueva.
 
+**Módulo 2 listo: sedes, canchas, archivos, galerías, bloqueos y ocupación.** 49 pruebas de la API en total.
+Decisión: archivos en volumen local por defecto (MinIO dejó de publicar imágenes comunitarias); S3 compatible opcional.
+
 Siguientes módulos (backend), en orden:
-2. Sedes y canchas (archivos en MinIO, mapa, bloqueos).
 3. Ligas, temporadas y calendario (borrador → publicación con `scheduleSeason`).
 4. Equipos y planteles (alta de jugador existente, transferencias, validación).
 5. Partidos y cédula (eventos con `sync_id`, captura rápida, forfeit).

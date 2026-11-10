@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { SeasonConfig } from "@kaibil/contracts"
 import { schema as s } from "@kaibil/db"
-import { setupInstance, startHarness, type Client, type Harness } from "./harness"
+import { jpeg, setupInstance, startHarness, type Client, type Harness } from "./harness"
 
 let h: Harness
 let admin: Client
@@ -103,13 +103,21 @@ describe("invitación de jugador (decisión 5: el DT invita, el admin valida)", 
     expect(roster).toMatchObject({ number: 9, status: "pendiente" })
 
     const c = h.client()
-    const noBirth = await c.post(`/invites/${inv.body.code}/accept`, { name: "Luis Ángel Ramírez", email: "luis@x.mx", phone: "8140001000", password: "clave-segura-1", acceptPrivacy: true })
+    const data = { name: "Luis Ángel Ramírez", email: "luis@x.mx", phone: "8140001000", password: "clave-segura-1", acceptPrivacy: true }
+    const noBirth = await c.post(`/invites/${inv.body.code}/accept`, data)
     expect(noBirth.status).toBe(400)
-    await c.post(`/invites/${inv.body.code}/accept`, { name: "Luis Ángel Ramírez", email: "luis@x.mx", phone: "8140001000", password: "clave-segura-1", birthDate: "1999-04-12", acceptPrivacy: true })
+    const noPhoto = await c.post(`/invites/${inv.body.code}/accept`, { ...data, birthDate: "1999-04-12" })
+    expect(noPhoto.body.error.fields.photoId).toBeDefined()
+    // Foto antes de tener cuenta: solo con la invitación vigente
+    const photo = await c.upload(`/invites/${inv.body.code}/photo`, await jpeg())
+    expect(photo.status).toBe(201)
+    expect(photo.body.width).toBeLessThanOrEqual(800)
+    expect((await c.upload("/invites/TIG-0000/photo", await jpeg())).status).toBe(404)
+    await c.post(`/invites/${inv.body.code}/accept`, { ...data, birthDate: "1999-04-12", photoId: photo.body.id })
     const me = (await c.get("/auth/me")).body
     expect(me).toMatchObject({ name: "Luis Ángel Ramírez", roles: ["jugador"], activeRole: "jugador" })
     const [player] = await h.db.select().from(s.players).where(eq(s.players.id, me.playerId))
-    expect(player).toMatchObject({ name: "Luis Ángel Ramírez", birthDate: "1999-04-12" })
+    expect(player).toMatchObject({ name: "Luis Ángel Ramírez", birthDate: "1999-04-12", photoFileId: photo.body.id })
     // El admin recibe el aviso para validar
     const notes = await admin.get("/notifications")
     expect(notes.body.items.some((n: { title: string }) => n.title === "Registro por validar")).toBe(true)

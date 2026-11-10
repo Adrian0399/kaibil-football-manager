@@ -48,5 +48,25 @@ pnpm --filter @kaibil/api build && node apps/api/dist/main.js
 | `GET /audit` | Admin | Bitácora |
 | `GET /notifications`, `POST /notifications/read` | Sesión | Avisos |
 
+## Endpoints (módulo 2: sedes, canchas y archivos)
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `POST /files?purpose=` | Según tipo (sede, cancha y logo: admin; escudo: admin o DT; foto de usuario e identificación: cualquiera con sesión) | Sube una imagen (multipart, campo `file`, máx. 8 MB) |
+| `POST /invites/:code/photo` | Público con invitación de jugador vigente | Foto del jugador antes de tener cuenta |
+| `GET /files/:id` | Público; la identificación solo admin y quien la subió | Imagen WEBP |
+| `GET /venues`, `GET /venues/:id` | Público (inactivas solo admin) | Sedes con canchas, fotos y enlace a Google Maps |
+| `POST /venues`, `PATCH /venues/:id` | Admin | Alta y edición |
+| `POST /venues/:id/fields`, `PATCH /fields/:id`, `DELETE /fields/:id` | Admin | Canchas. Con historial no se borran; con partidos por jugar no se desactivan |
+| `POST|DELETE|PUT /venues/:id/photos`, `/fields/:id/photos` | Admin | Galería (agregar, quitar, ordenar; la primera es portada) |
+| `POST /fields/:id/blocks`, `DELETE /blocks/:id` | Admin | Bloqueo de un día; responde los partidos afectados |
+| `GET /venues/:id/blocks?from&to`, `GET /venues/:id/occupancy?date` | Público | Bloqueos y ocupación del día en hora local |
+
+Imágenes: se detecta el formato por el contenido (no por el nombre), se giran según EXIF, se reducen según su uso,
+se guardan en WEBP y se borran los metadatos (ubicación GPS, modelo del teléfono).
+
+Almacenamiento: `STORAGE_DRIVER=fs` (por defecto, carpeta `STORAGE_DIR` en un volumen del servidor, se respalda con la base)
+o `STORAGE_DRIVER=s3` para Cloudflare R2, Backblaze B2 o AWS S3 (`S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`).
+
 Pendiente para fases siguientes: envío real por WhatsApp/correo (hoy `DevMessenger` escribe los códigos en el log)
-y subida de archivos (foto obligatoria del jugador al registrarse).
+y limpieza de imágenes subidas que nunca se usaron.

@@ -25,16 +25,30 @@ export const Env = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
+  STORAGE_DRIVER: z.enum(["fs", "s3"]).default("fs"),
+  /** Carpeta de archivos con STORAGE_DRIVER=fs (un volumen de Docker en producción) */
+  STORAGE_DIR: z.string().default("./storage"),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default("auto"),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   ACCESS_TTL_MIN: z.coerce.number().int().min(1).max(60).default(15),
   REFRESH_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
 })
 export type Env = z.infer<typeof Env>
+
+const S3_REQUIRED = ["S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): Env {
   const parsed = Env.safeParse(source)
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n")
     throw new Error(`Configuración inválida:\n${issues}`)
+  }
+  if (parsed.data.STORAGE_DRIVER === "s3") {
+    const missing = S3_REQUIRED.filter((k) => !parsed.data[k])
+    if (missing.length) throw new Error(`Configuración inválida:\n  Con STORAGE_DRIVER=s3 faltan: ${missing.join(", ")}`)
   }
   return parsed.data
 }

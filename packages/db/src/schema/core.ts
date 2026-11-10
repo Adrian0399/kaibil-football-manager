@@ -16,8 +16,12 @@ export const updatedAt = () =>
 
 export const files = pgTable("files", {
   id: pk(),
-  /** Llave en el bucket */
+  /** Llave en el almacenamiento (volumen local o bucket S3) */
   key: text("key").notNull().unique(),
+  /** foto_jugador, escudo, sede… (ver FilePurpose en @kaibil/contracts) */
+  purpose: text("purpose").notNull(),
+  /** Los privados (identificaciones) solo los ve el administrador y quien los subió */
+  public: boolean("public").notNull().default(true),
   mime: text("mime").notNull(),
   bytes: integer("bytes").notNull(),
   width: smallint("width"),

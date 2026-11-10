@@ -413,7 +413,7 @@ El stack está pensado para **autohospedarse** en un servidor por dueño, sin de
 | ORM | Prisma o Drizzle | Tipado y migraciones automáticas al desplegar |
 | Tiempo real | **Socket.IO** en el backend (con Redis si se necesita escalar) | Marcadores y tablas en vivo sin servicios externos de pago |
 | Autenticación | Propia en el backend (JWT + refresh token) o Better Auth: correo, Google, **teléfono (OTP por SMS/WhatsApp)** | Cada instancia gestiona sus usuarios |
-| Archivos | **MinIO** (compatible con S3) en el servidor, o un bucket por dueño en Cloudflare R2 | Fotos de canchas, jugadores y escudos, con compresión de imágenes |
+| Archivos | **Volumen del servidor** por defecto (se respalda con la base), o un bucket S3 compatible por dueño (Cloudflare R2, Backblaze B2). *MinIO dejó de publicar imágenes comunitarias en 2025.* | Fotos de canchas, jugadores y escudos, con compresión de imágenes |
 | Mapas | Google Maps o Mapbox (una API key por instancia) | Ubicación de sedes |
 | Pagos | Mercado Pago + Stripe (credenciales del dueño en su instancia) | El dinero llega directo a la cuenta del dueño |
 | Notificaciones | Web Push, correo (Resend / SMTP), WhatsApp Business API | Recordatorios y avisos |

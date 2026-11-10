@@ -8,7 +8,10 @@ import { AuthGuard } from "./auth/auth.guard"
 import { AuthService } from "./auth/auth.service"
 import type { Messenger } from "./auth/messenger"
 import { ErrorFilter } from "./common/errors"
-import { DB, ENV, MESSENGER } from "./common/tokens"
+import { DB, ENV, MESSENGER, STORAGE } from "./common/tokens"
+import { FilesController, FilesService } from "./files/files.controller"
+import type { Storage } from "./files/storage"
+import { VenuesController, VenuesService } from "./venues/venues.controller"
 import type { Env } from "./env"
 import { HealthController } from "./health.controller"
 import { InstanceController, InstanceService } from "./instance/instance.controller"
@@ -19,14 +22,17 @@ import { UsersController, UsersService } from "./users/users.controller"
 
 @Module({})
 export class AppModule {
-  static create(deps: { env: Env; db: Database; messenger: Messenger }): DynamicModule {
+  static create(deps: { env: Env; db: Database; messenger: Messenger; storage: Storage }): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, InstanceController, UsersController, InvitesController, AuditController, NotificationsController],
+      controllers: [HealthController, AuthController, InstanceController, UsersController, InvitesController, AuditController, NotificationsController, FilesController, VenuesController],
       providers: [
         { provide: ENV, useValue: deps.env },
         { provide: DB, useValue: deps.db },
         { provide: MESSENGER, useValue: deps.messenger },
+        { provide: STORAGE, useValue: deps.storage },
+        FilesService,
+        VenuesService,
         AuditService,
         NotificationsService,
         AuthService,
