@@ -114,8 +114,9 @@ Diferencias con el borrador del ROADMAP §6 que salieron de la demo:
 **Módulo 2 listo: sedes, canchas, archivos, galerías, bloqueos y ocupación.** 49 pruebas de la API en total.
 Decisión: archivos en volumen local por defecto (MinIO dejó de publicar imágenes comunitarias); S3 compatible opcional.
 
+**Módulo 3 listo: ligas, temporadas, inscripción con lista de espera, calendario (borrador → publicación) y movimiento de partidos con conflictos.** 66 pruebas de la API.
+
 Siguientes módulos (backend), en orden:
-3. Ligas, temporadas y calendario (borrador → publicación con `scheduleSeason`).
 4. Equipos y planteles (alta de jugador existente, transferencias, validación).
 5. Partidos y cédula (eventos con `sync_id`, captura rápida, forfeit).
 6. Tabla, liguilla, disciplina y pagos.

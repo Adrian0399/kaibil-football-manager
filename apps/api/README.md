@@ -68,5 +68,22 @@ se guardan en WEBP y se borran los metadatos (ubicación GPS, modelo del teléfo
 Almacenamiento: `STORAGE_DRIVER=fs` (por defecto, carpeta `STORAGE_DIR` en un volumen del servidor, se respalda con la base)
 o `STORAGE_DRIVER=s3` para Cloudflare R2, Backblaze B2 o AWS S3 (`S3_BUCKET`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`).
 
+## Endpoints (módulo 3: ligas, temporadas y calendario)
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /leagues`, `GET /leagues/:id` | Público | Ligas con su temporada abierta e historial |
+| `POST /leagues`, `PATCH /leagues/:id` | Admin | Alta y edición (la modalidad no cambia con temporada en juego) |
+| `POST /teams`, `GET /teams` | Admin | Equipos (identidad permanente) |
+| `POST /seasons` | Admin | Temporada con reglas (`SeasonConfig`) y horarios por día |
+| `GET /seasons/:id`, `GET /seasons/:id/rounds` | Público (si la temporada es pública) | Detalle y jornadas con fecha y hora local |
+| `PATCH /seasons/:id` | Admin | Antes de publicar, todo; después, solo reglas que se recalculan |
+| `POST /seasons/:id/clone` | Admin | Nueva temporada con reglas, horarios y equipos de otra |
+| `POST /seasons/:id/teams`, `DELETE /seasons/:id/teams/:id` | Admin | Inscripción con cupos y lista de espera; baja sube al siguiente |
+| `GET /seasons/:id/calendar/preview` | Admin | Propuesta: capacidad, jornadas, semanas recorridas |
+| `POST /seasons/:id/calendar` | Admin | Genera el borrador (árbitros por rotación sin traslapes) |
+| `POST /seasons/:id/publish` | Admin | Publica y avisa a DT, árbitros y administradores |
+| `PATCH /matches/:id/schedule` | Admin | Mover o cambiar árbitro con detección de conflictos; publicado exige motivo y avisa |
+
 Pendiente para fases siguientes: envío real por WhatsApp/correo (hoy `DevMessenger` escribe los códigos en el log)
 y limpieza de imágenes subidas que nunca se usaron.

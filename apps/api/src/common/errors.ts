@@ -31,6 +31,9 @@ const constraintMessages: Record<string, [string, string]> = {
   seasons_one_open_per_league: ["temporada_abierta", "La liga ya tiene una temporada abierta"],
   fields_venue_name_unique: ["cancha_repetida", "Ya hay una cancha con ese nombre en la sede"],
   field_blocks_field_date_unique: ["ya_bloqueada", "La cancha ya está bloqueada ese día"],
+  season_teams_season_team_unique: ["ya_inscrito", "El equipo ya está inscrito en esta temporada"],
+  seasons_league_name_unique: ["temporada_repetida", "La liga ya tiene una temporada con ese nombre"],
+  leagues_name_unique: ["liga_repetida", "Ya hay una liga con ese nombre"],
   venues_name_unique: ["sede_repetida", "Ya hay una sede con ese nombre"],
 }
 

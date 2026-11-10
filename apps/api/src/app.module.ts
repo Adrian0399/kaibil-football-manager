@@ -12,6 +12,9 @@ import { DB, ENV, MESSENGER, STORAGE } from "./common/tokens"
 import { FilesController, FilesService } from "./files/files.controller"
 import type { Storage } from "./files/storage"
 import { VenuesController, VenuesService } from "./venues/venues.controller"
+import { LeaguesController, LeaguesService } from "./leagues/leagues.controller"
+import { SeasonsController } from "./seasons/seasons.controller"
+import { SeasonsService } from "./seasons/seasons.service"
 import type { Env } from "./env"
 import { HealthController } from "./health.controller"
 import { InstanceController, InstanceService } from "./instance/instance.controller"
@@ -25,7 +28,7 @@ export class AppModule {
   static create(deps: { env: Env; db: Database; messenger: Messenger; storage: Storage }): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, InstanceController, UsersController, InvitesController, AuditController, NotificationsController, FilesController, VenuesController],
+      controllers: [HealthController, AuthController, InstanceController, UsersController, InvitesController, AuditController, NotificationsController, FilesController, VenuesController, LeaguesController, SeasonsController],
       providers: [
         { provide: ENV, useValue: deps.env },
         { provide: DB, useValue: deps.db },
@@ -33,6 +36,8 @@ export class AppModule {
         { provide: STORAGE, useValue: deps.storage },
         FilesService,
         VenuesService,
+        LeaguesService,
+        SeasonsService,
         AuditService,
         NotificationsService,
         AuthService,
