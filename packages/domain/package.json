@@ -4,6 +4,12 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts" },
-  "scripts": { "typecheck": "tsc --noEmit" },
-  "devDependencies": { "@kaibil/config": "workspace:*" }
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kaibil/config": "workspace:*",
+    "vitest": "^5.1.0"
+  }
 }

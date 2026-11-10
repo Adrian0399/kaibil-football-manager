@@ -18,7 +18,7 @@
 8. [Arquitectura y stack sugerido](#8-arquitectura-y-stack-sugerido)
 9. [Roadmap por fases](#9-roadmap-por-fases)
 10. [Sugerencias adicionales](#10-sugerencias-adicionales)
-11. [Preguntas abiertas](#11-preguntas-abiertas)
+11. [Decisiones](#11-decisiones-antes-preguntas-abiertas)
 12. [Casos de prueba de referencia](#12-casos-de-prueba-de-referencia)
 
 ---
@@ -477,7 +477,7 @@ Con un servidor por dueño, **el reto no es el código sino operar muchas instan
 
 ### Fase 0 — Descubrimiento y diseño (2–3 semanas)
 - [ ] Validar este documento con 2–3 dueños de liga (Las TKT como piloto).
-- [ ] Resolver las [preguntas abiertas](#11-preguntas-abiertas).
+- [x] Resolver las [preguntas abiertas](#11-decisiones-antes-preguntas-abiertas) que definen el esquema.
 - [ ] Prototipos en Figma: app del árbitro, tabla, calendario, vista de equipo.
 - [ ] Identidad visual de KaibilFootball.
 - [ ] Definir el stack y crear el repositorio, CI/CD y ambientes (dev / staging / prod).
@@ -568,24 +568,29 @@ Objetivo: que Las TKT opere una temporada real.
 
 ---
 
-## 11. Preguntas abiertas
+## 11. Decisiones (antes "Preguntas abiertas")
 
-Responder antes de la Fase 1:
+Respondidas el 2026-11-10.
 
-1. **Equipo entre temporadas:** ¿un equipo conserva su identidad (nombre, historial) de una temporada a otra, o se crea nuevo cada torneo?
-2. **Descenso:** ¿a dónde desciende un equipo? ¿Existen divisiones (Primera/Segunda) dentro de una misma liga, o el descenso significa salir de la liga?
-3. **Liguilla:** ¿los partidos son únicos o de ida y vuelta? ¿Cómo se desempata (penales directos, tiempos extra, mejor posición en tabla)?
-4. **Punto extra por penales en empate:** ¿alguna de tus ligas lo usa?
-5. **Inscripción de jugadores:** ¿la hace el DT, el administrador, o el jugador solicita unirse? ¿Hay límite de altas y bajas durante la temporada?
-6. **Árbitros:** ¿se les paga por partido dentro del sistema? (Si un árbitro trabaja para dos dueños, tendrá una cuenta en cada instancia.)
-7. **Pagos:** ¿quieres cobrar inscripciones y arbitrajes dentro de la plataforma desde el inicio o más adelante?
-8. **Estadísticas:** ¿se registran asistencias, o solo goles y tarjetas?
-9. **Fútbol rápido:** ¿alguna liga usa tarjeta azul o expulsión temporal?
-10. **Público:** ¿las tablas y resultados son públicos sin cuenta, o cada dueño lo decide?
-11. **Grupos:** ¿alguna liga con muchos equipos se divide en grupos (Grupo A, Grupo B) en la fase regular?
+| # | Tema | Decisión |
+|---|---|---|
+| 1 | Equipo entre temporadas | **Conserva su identidad** (nombre, escudo, historial). Se inscribe a cada temporada (`EquipoTemporada`). |
+| 2 | Descenso y divisiones | **Una liga = una división.** Otra división es otra liga. El descenso es **opcional y configurable** por temporada (0 a N equipos); la liga puede indicar a qué liga descienden sus últimos lugares y de cuál ascienden. |
+| 3 | Liguilla | **Configurable por temporada.** Formato de serie: partido único o **mejor de 3** (avanza quien gane 2). Desempate de un partido empatado: **penales**, **shootouts** o **mejor posición en la tabla**. |
+| 4 | Punto extra por penales en empate (fase regular) | **Configurable** por temporada. |
+| 5 | Inscripción de jugadores | El **DT invita**, el **administrador valida**. Fecha límite de altas y bajas configurable. |
+| 8 | Estadísticas | Goles y tarjetas siempre; **asistencias (pases de gol) opcionales** por liga. Además, **mínimo de partidos asistidos** (pase de lista) en fase regular para poder jugar la liguilla, configurable por temporada (0 = sin mínimo). |
+| 9 | Tarjetas | Por defecto **amarilla y roja**. La **tarjeta azul** (expulsión temporal) se activa por liga, con sus minutos configurables. |
+| 10 | Público | Tablas y resultados **públicos por defecto**; cada dueño puede ocultarlos. |
+| 11 | Grupos en fase regular | **No** se usan. |
+
+Pendientes (no afectan el esquema; se resuelven antes del primer despliegue):
+
+6. **Árbitros:** ¿se les paga por partido dentro del sistema?
+7. **Pagos:** ¿cobro en línea desde el inicio o solo registro manual? (La demo ya tiene registro manual.)
 12. **Nombre de la marca:** ¿"KaibilFootball" es el nombre comercial final?
-13. **Servidor:** ¿tú contratas y administras el servidor de cada dueño (incluido en la mensualidad), o el dueño lo paga y tú solo lo instalas?
-14. **Dominio:** ¿cada dueño usa un subdominio tuyo (`lastkt.kaibilfootball.com`) o su propio dominio?
+13. **Servidor:** ¿tú contratas y administras el servidor de cada dueño, o el dueño lo paga y tú solo lo instalas?
+14. **Dominio:** ¿subdominio tuyo (`lastkt.kaibilfootball.com`) o dominio propio del dueño?
 
 ---
 

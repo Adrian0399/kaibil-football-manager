@@ -94,6 +94,28 @@ Diferencias con el borrador del ROADMAP §6 que salieron de la demo:
 - Recorrido automatizado con Chrome headless, todo correcto: login malo y bueno; temporada de la Liga Dominical simulada hasta coronar campeón; conflicto de cancha al reprogramar; DT invita jugador, el jugador se registra con foto, el admin lo valida; sanción manual; cobro de un pago; bitácora; primer arranque de una instancia vacía.
 - Capturas en 1280 y 390 px sin desbordes de página.
 
+## Base técnica (rama `feat/base-tecnica`, 2026-11-10)
+
+- Decisiones del ROADMAP §11 registradas (liguilla configurable, descenso opcional, tarjeta azul, mínimo de asistencias, sin grupos).
+- `packages/domain`: tabla con desempates configurables y minitabla real para 3+ empatados, ajustes y descansos; motor de horarios por día con festivos, bloqueos, canchas ocupadas y rotación (`scheduleSeason`); conflictos al mover (`moveConflicts`); series de liguilla (único o mejor de 3; penales, shootouts o tabla); elegibilidad por asistencia; suspensiones (roja, doble amarilla, acumulación, azul). 60 pruebas, incluidos los casos 12.1, 12.2, 12.5 y 12.6.
+- `packages/contracts`: zod compartido (enums, `SeasonConfig` con defaults y validaciones cruzadas, auth, invitaciones, instancia). 10 pruebas.
+- `packages/db`: esquema Drizzle (PostgreSQL 18, uuid v7), migración `0000_inicial`, restricciones críticas en la base. 14 pruebas contra PostgreSQL real.
+- `infra/compose/dev.yml` (PostgreSQL local, puerto 5433) y CI en GitHub Actions (typecheck, lint, pruebas con PostgreSQL, migraciones al día, build).
+- Comandos: `pnpm db:up`, `pnpm db:migrate`, `pnpm test`.
+
+**Interpretación a confirmar:** "mínimo de asistencias para liguilla" = partidos asistidos (pase de lista), no pases de gol. Ambos existen y son configurables.
+
+## Siguiente: API (NestJS), por módulo completo
+
+1. Autenticación, instancia y usuarios (cookies httpOnly, refresh, OTP, invitaciones, roles, bitácora).
+2. Sedes y canchas (archivos en MinIO, mapa, bloqueos).
+3. Ligas, temporadas y calendario (borrador → publicación con `scheduleSeason`).
+4. Equipos y planteles.
+5. Partidos y cédula.
+6. Tabla, liguilla, disciplina y pagos.
+
+Cada módulo conecta su parte del front y borra lo correspondiente de `lib/proto`.
+
 ## Pendiente
 
 - Primer commit del repo (aún no hay commits).

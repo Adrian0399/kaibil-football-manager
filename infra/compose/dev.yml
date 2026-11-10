@@ -1,0 +1,22 @@
+# Servicios para desarrollo local. Uso: docker compose -f infra/compose/dev.yml up -d
+name: kaibil-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: kaibil
+      POSTGRES_PASSWORD: kaibil
+      POSTGRES_DB: kaibil
+    ports:
+      - "5433:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaibil -d kaibil"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db:

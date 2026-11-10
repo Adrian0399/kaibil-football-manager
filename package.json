@@ -6,7 +6,10 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "dev:web": "turbo run dev --filter=@kaibil/web"
+    "dev:web": "turbo run dev --filter=@kaibil/web",
+    "test": "turbo run test",
+    "db:up": "docker compose -f infra/compose/dev.yml up -d --wait",
+    "db:migrate": "pnpm --filter @kaibil/db db:migrate"
   },
   "devDependencies": {
     "turbo": "^2.11.10",
