@@ -1,0 +1,14 @@
+node_modules/
+.turbo/
+.next/
+dist/
+out/
+coverage/
+*.tsbuildinfo
+.DS_Store
+
+# Secretos: nunca subir
+.env
+.env.*
+!.env.example
+infra/instances/**/secrets*

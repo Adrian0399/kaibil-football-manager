@@ -1,0 +1,101 @@
+# Punto de trabajo — Demo MVP del frontend
+
+> Actualizado: 2026-11-10. La demo cubre las fases 1 a 3 del ROADMAP, más pagos y configuración de marca. Todo corre en el navegador (sin API). Siguiente: API y base de datos.
+
+## Cómo probarla
+
+```bash
+pnpm --filter @kaibil/web dev   # http://localhost:3000
+```
+
+- `/` portada pública (sin cuenta). `/login` para entrar.
+- Cuentas demo (contraseña `demo1234`): `adrian.olvera@lastkt.mx` (admin), `carlos.ruiz@lastkt.mx` (árbitro), `jorge.medina@lastkt.mx` (DT de Tigres), `luis.angel@lastkt.mx` (jugador). En el login hay botones para entrar con cada una.
+- Código por WhatsApp y recuperación de contraseña: el código de la demo es `123456`.
+- Invitación de ejemplo: `/registro?codigo=TIG-2026`.
+- Menú del usuario → "Reiniciar datos" (vuelve al seed) o "Instancia nueva" (borra todo y abre el primer arranque).
+- La sesión es por pestaña: una pestaña como árbitro y otra sin sesión en `/en-vivo` muestran el marcador en vivo.
+- `/laboratorio` y `/catalogo`: laboratorio de UI y catálogo de componentes.
+
+## Estructura
+
+- `packages/domain`: `roundRobin`, `restingTeams`, `roundCapacity`, `computeStandings`, `playoffSeeds`. Lo usarán también la API.
+- `apps/web/src/lib/proto/`: estado de la demo. **Esto es lo que se reemplaza por la API.**
+  - `types.ts`: modelo de datos (equivale al esquema de la base, ver tabla abajo).
+  - `seed.ts`: datos de ejemplo e instancia vacía (`createEmptyState`).
+  - `store.tsx`: reducer. Cada `Action` equivale a un endpoint. Sesión en `localStorage` (`kaibil-sesion`).
+  - `selectors.ts`: cálculos de solo lectura (tabla con ajustes, liguilla, avisos por usuario, permisos).
+- `apps/web/src/components/screens/`: una pantalla por archivo. `shell.tsx` tiene `RequireAuth` (protección por rol).
+- `apps/web/src/app/(acceso)/`: login, registro, recuperar, configuración inicial (sin encabezado).
+- `apps/web/src/app/(prototipo)/`: resto de pantallas.
+
+## Pantallas
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `/` | Público | Portada: en vivo, ligas, próximos y resultados |
+| `/login` | Público | Contraseña o código por WhatsApp, cuentas demo |
+| `/registro` | Público | Alta con código de invitación (foto obligatoria para jugadores) |
+| `/recuperar` | Público | Código + contraseña nueva |
+| `/configuracion-inicial` | Primer arranque | Marca, primer admin, primera sede |
+| `/inicio` | Con sesión | Panel por rol (admin, árbitro, DT, jugador) |
+| `/ligas`, `/ligas/[id]` | Público | Tabla (por jornada y en vivo), jornadas, liguilla, goleo, equipos, reglas. Admin: editar reglas, ajustes de puntos, generar liguilla, coronar campeón, simular (demo) |
+| `/partidos/[id]` | Público | Marcador, eventos, alineaciones, cédula. Admin: reprogramar con detección de conflictos, asignar árbitro, corregir resultado validado |
+| `/partidos/[id]/arbitro` | Árbitro asignado, admin | Pase de lista, en vivo o captura rápida, firma de cédula |
+| `/equipos/[id]` | Público | Plantel, partidos. DT/admin: invitar (regla uno por liga), baja, alineación, estado de cuenta |
+| `/jugadores/[id]` | Público | Perfil, stats por liga, credencial por equipo |
+| `/calendario`, `/en-vivo`, `/sedes` | Público | Admin en sedes: alta/edición de sedes y canchas, bloqueos |
+| `/notificaciones`, `/perfil` | Con sesión | Avisos por usuario/equipo; datos, foto, preferencias, contraseña |
+| `/admin` | Admin | Panel de módulos y primeros pasos |
+| `/admin/nueva-liga` | Admin | Asistente de 5 pasos con calendario automático |
+| `/admin/usuarios` | Admin | Cuentas, roles, activar/desactivar, validar registros, invitaciones |
+| `/admin/equipos` | Admin | Editar nombre, colores y DT |
+| `/admin/disciplina` | Admin | Sanciones activas/historial, sanción manual, levantar |
+| `/admin/pagos` | Admin | Resumen, saldo por equipo, cobrar, nuevo cargo |
+| `/admin/bitacora` | Admin | Auditoría con búsqueda |
+| `/admin/configuracion` | Admin | Marca, contacto, paquete y módulos, cuotas |
+
+Módulos que se apagan desde configuración: en vivo, liguilla, estadísticas, pagos.
+
+## Mapa de la API (de `store.tsx` a endpoints)
+
+| Acción del store | Endpoint sugerido | Tablas (ROADMAP §6) |
+|---|---|---|
+| login (contraseña / OTP), recuperar | `POST /auth/login`, `/auth/otp`, `/auth/reset` | Usuario |
+| `setup` | `POST /instancia/setup` (solo si no hay admin) | ConfiguracionInstancia, Usuario, Sede |
+| `updateConfig` | `PATCH /instancia` | ConfiguracionInstancia |
+| `updateUser` | `PATCH /usuarios/:id`, `PATCH /me` | Usuario, RolUsuario |
+| `createInvite`, `acceptInvite` | `POST /invitaciones`, `POST /invitaciones/:codigo/aceptar` | Invitacion (nueva), Usuario, Plantel |
+| `validatePlayer` | `POST /jugadores/:id/validar` | Plantel.estado |
+| `saveVenue`, `addBlock`, `removeBlock` | `PUT /sedes/:id`, `POST/DELETE /canchas/:id/bloqueos` | Sede, Cancha, BloqueoCancha |
+| `createLeague` | `POST /ligas` (genera calendario en el servidor con `@kaibil/domain`) | Liga, Temporada, HorarioTemporada, Equipo, EquipoTemporada, Jornada, Partido |
+| `updateLeague` | `PATCH /temporadas/:id` | Temporada (config JSON) |
+| `updateTeam` | `PATCH /equipos/:id` | Equipo, StaffEquipo |
+| `reschedule` | `PATCH /partidos/:id` (valida conflictos en el servidor) | Partido, ArbitroPartido |
+| `addMatches` (liguilla), `setChampion` | `POST /temporadas/:id/liguilla`, `POST /temporadas/:id/cerrar` | Jornada, Partido, Temporada |
+| `invite`, `removePlayer`, `setLineup`, `updatePlayer` | `POST/DELETE /equipos/:id/plantel`, `PUT /partidos/:id/alineacion` | Plantel (UNIQUE jugador+temporada), Alineacion |
+| `checkIn`, `startPeriod`, `halftime`, `addEvent`, `undoEvent`, `finish`, `quickResult` | `POST /partidos/:id/eventos` + Socket.IO `partido:{id}` | EventoPartido (con `sync_id` para offline) |
+| `sign` | `POST /partidos/:id/cedula` (suspensiones, cargos y avisos en una transacción) | Partido, Sancion, Pago, Notificacion |
+| `correctMatch` | `PUT /partidos/:id/eventos` (solo admin, motivo obligatorio) | EventoPartido, Auditoria |
+| `addSanction`, `liftSanction` | `POST /sanciones`, `POST /sanciones/:id/levantar` | Sancion |
+| `addAdjustment`, `removeAdjustment` | `POST/DELETE /temporadas/:id/ajustes` | AjusteTabla |
+| `addPayment`, `pay` | `POST /pagos`, `POST /pagos/:id/cobrar` | Pago |
+| `readNotifications` | `POST /notificaciones/leidas` | Notificacion (nueva, por usuario) |
+| `simulateRound` | Solo demo, no va a la API | — |
+
+Diferencias con el borrador del ROADMAP §6 que salieron de la demo:
+- Falta `Invitacion (codigo, rol, equipo_id, jugador_id, creada_por, usada_por)` y `Notificacion (usuario_id, titulo, cuerpo, href, leida)`.
+- `Usuario` necesita `activo` y preferencias de aviso (`whatsapp`, `email`, `push`).
+- `Temporada.config_disciplina`: `amarillas_para_suspension`, `partidos_por_roja`.
+- `Temporada` guarda campeón, subcampeón y tercer lugar (salón de la fama).
+
+## Verificación (2026-11-10)
+
+- `pnpm typecheck`, `pnpm lint` y `pnpm build` pasan.
+- Recorrido automatizado con Chrome headless, todo correcto: login malo y bueno; temporada de la Liga Dominical simulada hasta coronar campeón; conflicto de cancha al reprogramar; DT invita jugador, el jugador se registra con foto, el admin lo valida; sanción manual; cobro de un pago; bitácora; primer arranque de una instancia vacía.
+- Capturas en 1280 y 390 px sin desbordes de página.
+
+## Pendiente
+
+- Primer commit del repo (aún no hay commits).
+- Empezar `packages/db` (esquema) y `apps/api` (NestJS) siguiendo el mapa de arriba.
+- En la demo no están: cambio de DT entre varios equipos (selector), divisiones/ascenso, partido de tercer lugar, penales en liguilla, exportar a PDF/imagen, modo offline real del árbitro.

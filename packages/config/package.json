@@ -1,0 +1,9 @@
+{
+  "name": "@kaibil/config",
+  "version": "0.0.0",
+  "private": true,
+  "files": ["typescript"],
+  "exports": {
+    "./tsconfig/base.json": "./typescript/base.json"
+  }
+}
