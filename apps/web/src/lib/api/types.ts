@@ -81,7 +81,8 @@ export type Bracket = {
   phases: { phase: string; name: string; series: { id: string; slot: number; better: TeamRef; worse: TeamRef; winner: TeamRef | null; wins: Record<string, number>; needsAnotherGame: boolean; games: SeriesGame[] }[] }[]
 }
 
-export type MatchListItem = { id: string; seasonId: string; league: string; round: number; phase: string; homeId: string; awayId: string; home: string; away: string; date: string | null; time: string | null; field: string | null; status: ApiMatchStatus; period: string; periodStartedAt: string | null; homeGoals: number; awayGoals: number }
+export type TeamMini = { id: string; name: string; short: string; primaryColor: string; secondaryColor: string }
+export type MatchListItem = { id: string; seasonId: string; leagueId: string; league: string; round: number; phase: string; homeId: string; awayId: string; home: TeamMini; away: TeamMini; date: string | null; time: string | null; field: string | null; status: ApiMatchStatus; period: string; periodStartedAt: string | null; homeGoals: number; awayGoals: number }
 
 export type Eligible = { playerId: string; name: string; number: number; photoUrl: string | null; attended: number; eligible: boolean; reason: string | null }
 export type MatchEvent = { id: string; type: string; minute: number | null; seasonTeamId: string; playerId: string | null; player: string | null; relatedPlayerId: string | null; syncId: string | null }
@@ -130,7 +131,7 @@ export type TeamDetail = {
   secondaryColor: string
   crestUrl: string | null
   staff: { userId: string; name: string; role: "dt" | "delegado" }[]
-  seasons: { id: string; seasonId: string; season: string; status: string; seasonStatus: SeasonStatus; leagueId: string; league: string }[]
+  seasons: { id: string; seasonId: string; season: string; status: string; seasonStatus: SeasonStatus; leagueId: string; league: string; modality: string }[]
   roster: RosterRow[]
   canManage: boolean
 }
@@ -142,6 +143,7 @@ export type PlayerDetail = {
   foot: string | null
   photoUrl: string | null
   teams: { seasonTeamId: string; teamId: string; team: string; short: string; primaryColor: string; secondaryColor: string; league: string; season: string; number: number; status: string }[]
+  stats: { seasonTeamId: string; pj: number; goals: number; assists: number; yellow: number; red: number; mvp: number; last: { rival: string; score: string; result: "G" | "E" | "P"; goals: number }[] }[]
   birthDate?: string | null
   idDocumentUrl?: string | null
   isMe: boolean

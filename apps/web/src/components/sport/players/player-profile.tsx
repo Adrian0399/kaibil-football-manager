@@ -46,10 +46,12 @@ export function PlayerProfile({ player, editable }: { player: Player; editable?:
             {player.name}
           </h2>
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-white/75">
-            <span>{player.age} años</span>
-            <span className="flex items-center gap-1">
-              <FootprintsIcon className="size-3.5" /> Pierna {player.foot.toLowerCase()}
-            </span>
+            {player.age !== undefined && <span>{player.age} años</span>}
+            {player.foot && (
+              <span className="flex items-center gap-1">
+                <FootprintsIcon className="size-3.5" /> Pierna {player.foot.toLowerCase()}
+              </span>
+            )}
             <span className="flex items-center gap-1">
               <StarIcon className="size-3.5 fill-pop-ink text-pop-ink" /> {stats.mvp} veces jugador del partido
             </span>

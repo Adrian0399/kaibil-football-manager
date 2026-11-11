@@ -1,29 +1,35 @@
-# Punto de trabajo — Demo MVP del frontend
+# Punto de trabajo — KaibilFootball
 
-> Actualizado: 2026-11-10. La demo cubre las fases 1 a 3 del ROADMAP, más pagos y configuración de marca. Todo corre en el navegador (sin API). Siguiente: API y base de datos.
+> Actualizado: 2026-11-10. Rama `feat/base-tecnica`. El front ya funciona sobre la API real (sin datos simulados).
 
-## Cómo probarla
+## Cómo levantarlo
 
 ```bash
-pnpm --filter @kaibil/web dev   # http://localhost:3000
+pnpm install
+pnpm db:up                                        # PostgreSQL 18 local (puerto 5433)
+cp apps/api/.env.example apps/api/.env            # y cambia los secretos
+pnpm --filter @kaibil/api dev                     # API en :4000 (aplica migraciones al arrancar)
+pnpm --filter @kaibil/api demo:seed               # solo con base vacía: carga Las TKT completa (~12 s)
+pnpm --filter @kaibil/web dev                     # Front en :3000, ve la API en /api
 ```
 
-- `/` portada pública (sin cuenta). `/login` para entrar.
-- Cuentas demo (contraseña `demo1234`): `adrian.olvera@lastkt.mx` (admin), `carlos.ruiz@lastkt.mx` (árbitro), `jorge.medina@lastkt.mx` (DT de Tigres), `luis.angel@lastkt.mx` (jugador). En el login hay botones para entrar con cada una.
-- Código por WhatsApp y recuperación de contraseña: el código de la demo es `123456`.
-- Invitación de ejemplo: `/registro?codigo=TIG-2026`.
-- Menú del usuario → "Reiniciar datos" (vuelve al seed) o "Instancia nueva" (borra todo y abre el primer arranque).
-- La sesión es por pestaña: una pestaña como árbitro y otra sin sesión en `/en-vivo` muestran el marcador en vivo.
-- `/laboratorio` y `/catalogo`: laboratorio de UI y catálogo de componentes.
+Cuentas de la demo (contraseña `demo1234`): `adrian.olvera@lastkt.mx` (admin), `carlos.ruiz@lastkt.mx` (árbitro),
+`jorge.medina@lastkt.mx` (DT de Tigres FC), `luis.angel@lastkt.mx` (jugador en Tigres FC y Pumas Kaibil).
+Los códigos por WhatsApp y de recuperación se escriben en el log de la API (aún no se envían).
+
+Sin la demo: abre `/configuracion-inicial` con la base vacía y sigue el primer arranque.
+
+## Verificado en navegador (2026-11-10)
+
+- Recorrido con las 4 cuentas por todas las pantallas sin errores de consola ni respuestas fallidas de la API.
+- Árbitro desde la interfaz: pase de lista, iniciar, gol (1-0), deshacer (0-0).
+- Admin desde la interfaz: asistente de nueva liga → liga, temporada, 8 equipos y calendario publicado.
+- Corregido un desfase de hidratación: las consultas no entregan datos hasta terminar de hidratar (`useHydrated`).
 
 ## Estructura
 
 - `packages/domain`: `roundRobin`, `restingTeams`, `roundCapacity`, `computeStandings`, `playoffSeeds`. Lo usarán también la API.
-- `apps/web/src/lib/proto/`: estado de la demo. **Esto es lo que se reemplaza por la API.**
-  - `types.ts`: modelo de datos (equivale al esquema de la base, ver tabla abajo).
-  - `seed.ts`: datos de ejemplo e instancia vacía (`createEmptyState`).
-  - `store.tsx`: reducer. Cada `Action` equivale a un endpoint. Sesión en `localStorage` (`kaibil-sesion`).
-  - `selectors.ts`: cálculos de solo lectura (tabla con ajustes, liguilla, avisos por usuario, permisos).
+- `apps/web/src/lib/api/`: cliente de la API (renovación automática de sesión), tipos de respuesta y hooks (TanStack Query).
 - `apps/web/src/components/screens/`: una pantalla por archivo. `shell.tsx` tiene `RequireAuth` (protección por rol).
 - `apps/web/src/app/(acceso)/`: login, registro, recuperar, configuración inicial (sin encabezado).
 - `apps/web/src/app/(prototipo)/`: resto de pantallas.

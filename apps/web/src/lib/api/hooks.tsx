@@ -1,7 +1,7 @@
 "use client"
 
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { toast } from "sonner"
 import type { MatchStatus } from "@/components/sport/matches/match-status-badge"
 import { ApiError, api, errorMessage } from "./client"
@@ -31,9 +31,24 @@ export function ApiProvider({ children }: { children: ReactNode }) {
   )
 }
 
+const noop = () => () => {}
+/**
+ * false durante la hidratación, true después. Las partes de la página que llegan en streaming pueden hidratarse
+ * cuando los datos ya están en caché; si se pintaran de inmediato no coincidirían con el HTML del servidor.
+ */
+export function useHydrated() {
+  return useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  )
+}
+
 /** GET con caché. `null` como ruta = no consultar todavía. */
 export function useApi<T>(key: QueryKey, path: string | null, opts: { refetchInterval?: number; enabled?: boolean } = {}) {
-  return useQuery<T>({ queryKey: key, queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path && opts.enabled !== false, refetchInterval: opts.refetchInterval })
+  const hydrated = useHydrated()
+  const q = useQuery<T>({ queryKey: key, queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path && opts.enabled !== false, refetchInterval: opts.refetchInterval })
+  return hydrated ? q : { ...q, data: undefined, error: null, isLoading: true }
 }
 
 /**
@@ -87,7 +102,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     staleTime: 60_000,
   })
-  const value: Session = { user: q.data ?? null, role: q.data?.activeRole ?? "publico", loading: q.isLoading, refresh: q.refetch }
+  const hydrated = useHydrated()
+  const user = hydrated ? (q.data ?? null) : null
+  const value: Session = { user, role: user?.activeRole ?? "publico", loading: !hydrated || q.isLoading, refresh: q.refetch }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }
 

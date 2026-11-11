@@ -81,7 +81,7 @@ export class TeamsService {
       .innerJoin(s.users, eq(s.users.id, s.teamStaff.userId))
       .where(eq(s.teamStaff.teamId, teamId))
     const seasons = await this.db
-      .select({ id: s.seasonTeams.id, seasonId: s.seasons.id, season: s.seasons.name, status: s.seasonTeams.status, seasonStatus: s.seasons.status, leagueId: s.leagues.id, league: s.leagues.name })
+      .select({ id: s.seasonTeams.id, seasonId: s.seasons.id, season: s.seasons.name, status: s.seasonTeams.status, seasonStatus: s.seasons.status, leagueId: s.leagues.id, league: s.leagues.name, modality: s.leagues.modality })
       .from(s.seasonTeams)
       .innerJoin(s.seasons, eq(s.seasons.id, s.seasonTeams.seasonId))
       .innerJoin(s.leagues, eq(s.leagues.id, s.seasons.leagueId))
@@ -321,6 +321,36 @@ export class TeamsService {
       .innerJoin(s.seasons, eq(s.seasons.id, s.rosters.seasonId))
       .innerJoin(s.leagues, eq(s.leagues.id, s.seasons.leagueId))
       .where(and(eq(s.rosters.playerId, id), isNull(s.rosters.leftAt)))
+    // Números por equipo vigente: partidos (pasó lista o tuvo eventos), goles, asistencias, tarjetas y últimos 5 resultados
+    const stats = await Promise.all(
+      teams.map(async (t) => {
+        const [row] = (await this.db.execute(sql`
+          with played as (
+            select m.id, m.home_id, m.away_id, m.home_goals, m.away_goals, m.starts_at from ${s.matches} m
+            where m.status in ('validado', 'forfeit') and ${t.seasonTeamId} in (m.home_id, m.away_id)
+              and (exists (select 1 from ${s.lineups} l where l.match_id = m.id and l.player_id = ${id} and l.checked_in)
+                or exists (select 1 from ${s.matchEvents} e where e.match_id = m.id and e.player_id = ${id} and e.voided_at is null))
+          )
+          select
+            (select count(*)::int from played) as pj,
+            (select count(*)::int from ${s.matchEvents} e join played on played.id = e.match_id where e.player_id = ${id} and e.type in ('gol', 'penal') and e.voided_at is null) as goals,
+            (select count(*)::int from ${s.matchEvents} e join played on played.id = e.match_id where e.related_player_id = ${id} and e.type = 'gol' and e.voided_at is null) as assists,
+            (select count(*)::int from ${s.matchEvents} e join played on played.id = e.match_id where e.player_id = ${id} and e.type = 'amarilla' and e.voided_at is null) as yellow,
+            (select count(*)::int from ${s.matchEvents} e join played on played.id = e.match_id where e.player_id = ${id} and e.type = 'roja' and e.voided_at is null) as red,
+            (select count(*)::int from ${s.matchEvents} e join played on played.id = e.match_id where e.player_id = ${id} and e.type = 'mvp' and e.voided_at is null) as mvp,
+            (select coalesce(json_agg(x order by x.starts_at desc), '[]') from (
+              select p.starts_at, p.home_id = ${t.seasonTeamId} as home, p.home_goals, p.away_goals,
+                (select coalesce(st.display_name, tm.name) from ${s.seasonTeams} st join ${s.teams} tm on tm.id = st.team_id where st.id = case when p.home_id = ${t.seasonTeamId} then p.away_id else p.home_id end) as rival,
+                (select count(*)::int from ${s.matchEvents} e where e.match_id = p.id and e.player_id = ${id} and e.type in ('gol', 'penal') and e.voided_at is null) as goals
+              from played p order by p.starts_at desc limit 5) x) as last
+        `)) as unknown as { pj: number; goals: number; assists: number; yellow: number; red: number; mvp: number; last: { home: boolean; home_goals: number; away_goals: number; rival: string; goals: number }[] }[]
+        const last = (row?.last ?? []).map((x) => {
+          const [gf, gc] = x.home ? [x.home_goals, x.away_goals] : [x.away_goals, x.home_goals]
+          return { rival: x.rival, score: `${gf}-${gc}`, result: (gf > gc ? "G" : gf < gc ? "P" : "E") as "G" | "E" | "P", goals: x.goals }
+        })
+        return { seasonTeamId: t.seasonTeamId, pj: row?.pj ?? 0, goals: row?.goals ?? 0, assists: row?.assists ?? 0, yellow: row?.yellow ?? 0, red: row?.red ?? 0, mvp: row?.mvp ?? 0, last }
+      }),
+    )
     const self = viewer?.userId && viewer.userId === p.userId
     const priv = self || viewer?.role === "admin"
     return {
@@ -331,6 +361,7 @@ export class TeamsService {
       foot: p.foot,
       photoUrl: p.photoFileId ? `/files/${p.photoFileId}` : null,
       teams,
+      stats,
       ...(priv ? { birthDate: p.birthDate, idDocumentUrl: p.idDocumentFileId ? `/files/${p.idDocumentFileId}` : null } : {}),
       isMe: !!self,
     }

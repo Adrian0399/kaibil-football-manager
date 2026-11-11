@@ -31,8 +31,9 @@ export type Player = {
   nickname?: string
   position: string
   number: number
-  foot: "Derecha" | "Izquierda" | "Ambas"
-  age: number
+  foot?: "Derecha" | "Izquierda" | "Ambas"
+  /** Solo la ve el propio jugador y el administrador */
+  age?: number
   photo?: string
   stats: { pj: number; goles: number; asistencias: number; amarillas: number; rojas: number; mvp: number }
   teams: PlayerTeam[]

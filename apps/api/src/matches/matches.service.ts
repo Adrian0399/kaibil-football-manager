@@ -111,7 +111,10 @@ export class MatchesService {
   async list(q: z.infer<typeof MatchQuery>, viewer?: AuthContext) {
     const where: SQL[] = []
     if (q.date) where.push(sql`${localDate} = ${q.date}`)
+    if (q.from) where.push(sql`${localDate} >= ${q.from}`)
+    if (q.to) where.push(sql`${localDate} <= ${q.to}`)
     if (q.seasonId) where.push(eq(s.matches.seasonId, q.seasonId))
+    if (q.seasonTeamId) where.push(or(eq(s.matches.homeId, q.seasonTeamId), eq(s.matches.awayId, q.seasonTeamId))!)
     if (q.status) where.push(inArray(s.matches.status, q.status.split(",") as never))
     if (q.mine === "true") {
       if (!viewer) throw unauthorized()
@@ -122,10 +125,13 @@ export class MatchesService {
     }
     // Solo temporadas públicas, salvo con sesión
     if (!viewer) where.push(sql`coalesce((${s.seasons.config}->>'public')::boolean, true)`)
-    const home = sql<string>`(select coalesce(st.display_name, t.name) from ${s.seasonTeams} st join ${s.teams} t on t.id = st.team_id where st.id = ${s.matches}.home_id)`
-    const away = sql<string>`(select coalesce(st.display_name, t.name) from ${s.seasonTeams} st join ${s.teams} t on t.id = st.team_id where st.id = ${s.matches}.away_id)`
+    type T = { id: string; name: string; short: string; primaryColor: string; secondaryColor: string }
+    const team = (col: "home_id" | "away_id") =>
+      sql<T>`(select json_build_object('id', st.id, 'name', coalesce(st.display_name, t.name), 'short', t.short, 'primaryColor', t.primary_color, 'secondaryColor', t.secondary_color) from ${s.seasonTeams} st join ${s.teams} t on t.id = st.team_id where st.id = ${sql.raw(`"matches"."${col}"`)})`
+    const home = team("home_id")
+    const away = team("away_id")
     return this.db
-      .select({ id: s.matches.id, seasonId: s.matches.seasonId, league: s.leagues.name, round: s.rounds.number, phase: s.rounds.phase, homeId: s.matches.homeId, awayId: s.matches.awayId, home, away, date: localDate, time: localTime, field: s.fields.name, status: s.matches.status, period: s.matches.period, periodStartedAt: s.matches.periodStartedAt, homeGoals: s.matches.homeGoals, awayGoals: s.matches.awayGoals })
+      .select({ id: s.matches.id, seasonId: s.matches.seasonId, leagueId: s.leagues.id, league: s.leagues.name, round: s.rounds.number, phase: s.rounds.phase, homeId: s.matches.homeId, awayId: s.matches.awayId, home, away, date: localDate, time: localTime, field: s.fields.name, status: s.matches.status, period: s.matches.period, periodStartedAt: s.matches.periodStartedAt, homeGoals: s.matches.homeGoals, awayGoals: s.matches.awayGoals })
       .from(s.matches)
       .innerJoin(s.seasons, eq(s.seasons.id, s.matches.seasonId))
       .innerJoin(s.leagues, eq(s.leagues.id, s.seasons.leagueId))

@@ -3,17 +3,16 @@
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useRef, useState } from "react"
+import { useQueryClient } from "@tanstack/react-query"
 import { CameraIcon, LogOutIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
-import { positionNames, type PositionCode } from "@/components/demo/data"
-import { readPhoto } from "@/lib/proto/photo"
-import { me, teamsOfPlayer } from "@/lib/proto/selectors"
-import { stamp, useProto } from "@/lib/proto/store"
-import { ROLE_LABELS, type PlayerRec, type UserRec } from "@/lib/proto/types"
+import { ApiError, api, errorMessage, fileUrl, upload } from "@/lib/api/client"
+import { ROLE_LABELS, useAct, useApi, useSession } from "@/lib/api/hooks"
+import type { PlayerDetail, SessionUser } from "@/lib/api/types"
 import { RequireAuth, ScreenHeader } from "./shell"
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -25,23 +24,46 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
   )
 }
 
-function ProfileForm({ user }: { user: UserRec }) {
-  const { state, dispatch, logout } = useProto()
+const POSITIONS = [
+  ["POR", "Portero"],
+  ["DEF", "Defensa"],
+  ["MED", "Medio"],
+  ["DEL", "Delantero"],
+] as const
+
+function ProfileForm({ user }: { user: SessionUser }) {
+  const act = useAct()
+  const qc = useQueryClient()
   const router = useRouter()
-  const [u, setU] = useState(user)
-  const player = user.playerId ? state.players[user.playerId] : undefined
-  const [p, setP] = useState<PlayerRec | undefined>(player)
+  const player = useApi<PlayerDetail>(["player", user.playerId], user.playerId ? `/players/${user.playerId}` : null)
+  const [form, setForm] = useState({ name: user.name, email: user.email, phone: user.phone })
+  const [prefs, setPrefs] = useState(user.prefs)
+  const [nick, setNick] = useState<string | null>(null)
+  const [pos, setPos] = useState<string | null>(null)
+  const [foot, setFoot] = useState<string | null>(null)
   const [current, setCurrent] = useState("")
   const [pass, setPass] = useState("")
+  const [fields, setFields] = useState<Record<string, string>>({})
   const fileRef = useRef<HTMLInputElement>(null)
-  const dirty = JSON.stringify(u) !== JSON.stringify(user) || JSON.stringify(p) !== JSON.stringify(player)
-  const emailTaken = state.users.some((x) => x.id !== u.id && x.email.toLowerCase() === u.email.trim().toLowerCase())
-  const teams = user.playerId ? teamsOfPlayer(state, user.playerId) : []
+  const p = player.data
 
-  const save = () => {
-    dispatch({ type: "updateUser", userId: u.id, patch: { name: u.name.trim(), email: u.email.trim(), phone: u.phone.trim(), photo: u.photo, prefs: u.prefs }, at: stamp(), who: u.name, log: "actualizó su perfil" })
-    if (p) dispatch({ type: "updatePlayer", playerId: p.id, patch: { name: u.name.trim(), nickname: p.nickname, position: p.position, foot: p.foot, photo: u.photo } })
-    toast.success("Perfil guardado")
+  const save = async () => {
+    setFields({})
+    const ok = await act(() => api("/me", { method: "PATCH", body: { ...form, prefs } }), { onFields: setFields, invalidate: [["me"]] })
+    if (ok && p && (nick !== null || pos !== null || foot !== null)) await act(() => api(`/players/${p.id}`, { method: "PATCH", body: { ...(nick !== null ? { nickname: nick || null } : {}), ...(pos !== null ? { position: pos } : {}), ...(foot !== null ? { foot } : {}) } }), { invalidate: [["player"]] })
+    if (ok) toast.success("Perfil guardado")
+  }
+
+  const changePhoto = async (f: File) => {
+    try {
+      // Jugadores: foto de jugador (credencial). Resto: foto de perfil.
+      const up = await upload(`/files?purpose=${p ? "foto_jugador" : "foto_usuario"}`, f, f.name)
+      if (p) await api(`/players/${p.id}`, { method: "PATCH", body: { photoId: up.id } })
+      await qc.invalidateQueries()
+      toast.success("Foto actualizada")
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
   }
 
   return (
@@ -50,39 +72,32 @@ function ProfileForm({ user }: { user: UserRec }) {
         <Card title="Datos de la cuenta">
           <div className="flex items-center gap-4">
             <button type="button" onClick={() => fileRef.current?.click()} className="relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-muted ring-1 ring-foreground/15" aria-label="Cambiar foto">
-              {/* eslint-disable-next-line @next/next/no-img-element -- foto local */}
-              {u.photo ? <img src={u.photo} alt="" className="size-full object-cover" /> : <CameraIcon className="size-8 text-muted-foreground" />}
+              {/* eslint-disable-next-line @next/next/no-img-element -- imagen de la API */}
+              {(p?.photoUrl ?? user.photoUrl) ? <img src={fileUrl(p?.photoUrl ?? user.photoUrl)} alt="" className="size-full object-cover" /> : <CameraIcon className="size-8 text-muted-foreground" />}
             </button>
             <div className="space-y-1 text-sm">
-              <p className="text-muted-foreground">{player ? "Sale en tu credencial y en el pase de lista." : "Foto de perfil."}</p>
+              <p className="text-muted-foreground">{p ? "Sale en tu credencial y en el pase de lista." : "Foto de perfil."}</p>
               <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
                 Cambiar foto
               </Button>
             </div>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={async (e) => {
-                const f = e.target.files?.[0]
-                if (f) setU({ ...u, photo: await readPhoto(f) })
-              }}
-            />
+            <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && changePhoto(e.target.files[0])} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="pf-name">Nombre completo</Label>
-              <Input id="pf-name" value={u.name} onChange={(e) => setU({ ...u, name: e.target.value })} />
+              <Input id="pf-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-invalid={!!fields.name} />
+              {fields.name && <p className="text-xs text-destructive">{fields.name}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pf-email">Correo</Label>
-              <Input id="pf-email" type="email" value={u.email} onChange={(e) => setU({ ...u, email: e.target.value })} aria-invalid={emailTaken} />
-              {emailTaken && <p className="text-xs text-destructive">Ese correo ya lo usa otra cuenta.</p>}
+              <Input id="pf-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} aria-invalid={!!fields.email} />
+              {fields.email && <p className="text-xs text-destructive">{fields.email}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="pf-phone">Teléfono (WhatsApp)</Label>
-              <Input id="pf-phone" type="tel" value={u.phone} onChange={(e) => setU({ ...u, phone: e.target.value })} />
+              <Input id="pf-phone" type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} aria-invalid={!!fields.phone} />
+              {fields.phone && <p className="text-xs text-destructive">{fields.phone}</p>}
             </div>
           </div>
         </Card>
@@ -92,14 +107,14 @@ function ProfileForm({ user }: { user: UserRec }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="pf-nick">Apodo</Label>
-                <Input id="pf-nick" value={p.nickname ?? ""} onChange={(e) => setP({ ...p, nickname: e.target.value || undefined })} />
+                <Input id="pf-nick" value={nick ?? p.nickname ?? ""} onChange={(e) => setNick(e.target.value)} />
               </div>
               <div className="space-y-1.5">
                 <Label>Pierna hábil</Label>
                 <div className="flex gap-1">
-                  {(["Derecha", "Izquierda", "Ambas"] as const).map((f) => (
-                    <Button key={f} type="button" size="sm" variant={(p.foot ?? "Derecha") === f ? "default" : "outline"} onClick={() => setP({ ...p, foot: f })}>
-                      {f}
+                  {["derecha", "izquierda", "ambas"].map((f) => (
+                    <Button key={f} type="button" size="sm" variant={(foot ?? p.foot) === f ? "default" : "outline"} onClick={() => setFoot(f)}>
+                      {f[0]!.toUpperCase() + f.slice(1)}
                     </Button>
                   ))}
                 </div>
@@ -107,27 +122,24 @@ function ProfileForm({ user }: { user: UserRec }) {
               <div className="space-y-1.5 sm:col-span-2">
                 <Label>Posición preferida</Label>
                 <div className="flex flex-wrap gap-1">
-                  {(Object.keys(positionNames) as PositionCode[]).map((pos) => (
-                    <Button key={pos} type="button" size="sm" variant={p.position === pos ? "default" : "outline"} onClick={() => setP({ ...p, position: pos })}>
-                      {positionNames[pos]}
+                  {POSITIONS.map(([v, l]) => (
+                    <Button key={v} type="button" size="sm" variant={(pos ?? p.position) === v ? "default" : "outline"} onClick={() => setPos(v)}>
+                      {l}
                     </Button>
                   ))}
                 </div>
               </div>
             </div>
             <p className="text-sm text-muted-foreground">
-              Juegas en {teams.map((t) => t.name).join(" y ") || "ningún equipo"}. El dorsal lo asigna tu DT.{" "}
+              Juegas en {p.teams.map((t) => t.team).join(" y ") || "ningún equipo"}. El dorsal lo asigna tu DT.{" "}
               <Link href={`/jugadores/${p.id}`} className="text-brand hover:underline">
                 Ver mi ficha
               </Link>
             </p>
           </Card>
         )}
-
         <div className="flex justify-end">
-          <Button disabled={!dirty || u.name.trim().length < 3 || emailTaken} onClick={save}>
-            Guardar cambios
-          </Button>
+          <Button onClick={save}>Guardar cambios</Button>
         </div>
       </div>
 
@@ -135,15 +147,11 @@ function ProfileForm({ user }: { user: UserRec }) {
         <Card title="Roles">
           <ul className="space-y-1.5 text-sm">
             {user.roles.map((r) => (
-              <li key={r} className="flex items-center justify-between">
-                {ROLE_LABELS[r]}
-                {r === "dt" && <span className="text-muted-foreground">{user.teamIds.map((t) => state.teams[t]?.name).join(", ")}</span>}
-              </li>
+              <li key={r}>{ROLE_LABELS[r]}</li>
             ))}
           </ul>
           <p className="text-xs text-muted-foreground">Los roles los asigna el administrador.</p>
         </Card>
-
         <Card title="Avisos">
           {(
             [
@@ -154,12 +162,11 @@ function ProfileForm({ user }: { user: UserRec }) {
           ).map(([k, label]) => (
             <div key={k} className="flex items-center justify-between">
               <Label htmlFor={`pref-${k}`}>{label}</Label>
-              <Switch id={`pref-${k}`} checked={u.prefs[k]} onCheckedChange={(v) => setU({ ...u, prefs: { ...u.prefs, [k]: v } })} />
+              <Switch id={`pref-${k}`} checked={prefs[k]} onCheckedChange={(v) => setPrefs({ ...prefs, [k]: v })} />
             </div>
           ))}
-          <p className="text-xs text-muted-foreground">Recordatorio 24 h y 2 h antes de cada partido, cambios de horario y resultados.</p>
+          <p className="text-xs text-muted-foreground">Se guardan con “Guardar cambios”.</p>
         </Card>
-
         <Card title="Contraseña">
           <div className="space-y-1.5">
             <Label htmlFor="pf-cur">Contraseña actual</Label>
@@ -172,23 +179,26 @@ function ProfileForm({ user }: { user: UserRec }) {
           <Button
             variant="outline"
             disabled={!current || pass.length < 8}
-            onClick={() => {
-              if (current !== user.password) return toast.error("La contraseña actual no coincide")
-              dispatch({ type: "updateUser", userId: user.id, patch: { password: pass }, at: stamp(), who: user.name, log: "cambió su contraseña" })
-              setCurrent("")
-              setPass("")
-              toast.success("Contraseña actualizada")
+            onClick={async () => {
+              try {
+                await api("/auth/password/change", { body: { current, password: pass } })
+                setCurrent("")
+                setPass("")
+                toast.success("Contraseña actualizada. Cerramos tus otras sesiones.")
+              } catch (e) {
+                toast.error(e instanceof ApiError ? e.message : errorMessage(e))
+              }
             }}
           >
             Cambiar contraseña
           </Button>
         </Card>
-
         <Button
           variant="outline"
           className="w-full"
-          onClick={() => {
-            logout()
+          onClick={async () => {
+            await api("/auth/logout", { method: "POST" }).catch(() => {})
+            qc.clear()
             router.push("/login")
           }}
         >
@@ -200,8 +210,7 @@ function ProfileForm({ user }: { user: UserRec }) {
 }
 
 export function ProfileScreen() {
-  const { state } = useProto()
-  const user = me(state)
+  const { user } = useSession()
   return (
     <RequireAuth>
       {user && (

@@ -1,68 +1,46 @@
 "use client"
 
 import { useState } from "react"
-import { cn } from "@/lib/utils"
 import { MatchCalendar } from "@/components/sport/calendar/match-calendar"
-import { me, teamsOfPlayer } from "@/lib/proto/selectors"
-import { useProto, useToday } from "@/lib/proto/store"
-import type { MatchRec, ProtoView } from "@/lib/proto/types"
-import { ScreenHeader } from "./shell"
-
-/** Partidos que le tocan a la persona del rol actual (vacío para admin: ve todo). */
-function mineFilter(state: ProtoView): ((m: MatchRec) => boolean) | null {
-  const user = me(state)
-  if (!user) return null
-  if (state.role === "arbitro") return (m) => m.refereeId === user.id
-  if (state.role === "dt") return (m) => user.teamIds.includes(m.homeId) || user.teamIds.includes(m.awayId)
-  if (state.role === "jugador" && user.playerId) {
-    const ids = teamsOfPlayer(state, user.playerId).map((t) => t.id)
-    return (m) => ids.includes(m.homeId) || ids.includes(m.awayId)
-  }
-  return null
-}
+import { isClosed, toTeam, useApi, useSession } from "@/lib/api/hooks"
+import type { League, MatchListItem } from "@/lib/api/types"
+import { Chips, useToday } from "./common"
+import { Query, ScreenHeader } from "./shell"
 
 export function CalendarScreen() {
-  const { state } = useProto()
+  const { role } = useSession()
   const today = useToday()
-  const mine = mineFilter(state)
+  const leagues = useApi<League[]>(["leagues"], "/leagues")
+  const mine = role !== "publico" && role !== "admin"
   const [filter, setFilter] = useState<string>(mine ? "mios" : "todas")
-  if (!today) return null
-
-  const options = [...(mine ? [{ id: "mios", label: "Mis partidos" }] : []), { id: "todas", label: "Todas las ligas" }, ...state.leagues.map((l) => ({ id: l.id, label: l.name }))]
-  const matches = state.matches.filter((m) => (filter === "mios" ? mine!(m) : filter === "todas" ? true : m.leagueId === filter))
-  const started = (m: MatchRec) => m.status !== "programado" && m.status !== "reprogramado"
+  // Tres meses alrededor de hoy
+  const range = (() => {
+    if (!today) return null
+    const d = new Date(`${today}T12:00:00`)
+    const from = new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 10)
+    const to = new Date(d.getFullYear(), d.getMonth() + 2, 0).toISOString().slice(0, 10)
+    return `from=${from}&to=${to}`
+  })()
+  const q = useApi<MatchListItem[]>(["matches", "range", range, filter], range ? `/matches?${range}${filter === "mios" ? "&mine=true" : ""}` : null)
+  const options = [...(mine ? [{ id: "mios", label: "Mis partidos" }] : []), { id: "todas", label: "Todas las ligas" }, ...(leagues.data ?? []).map((l) => ({ id: l.id, label: l.name }))]
 
   return (
     <>
       <ScreenHeader title="Calendario" description="Elige un día para ver sus partidos." />
       <div className="space-y-4">
-        <div role="radiogroup" aria-label="Filtrar partidos" className="flex flex-wrap gap-2">
-          {options.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              role="radio"
-              aria-checked={filter === o.id}
-              onClick={() => setFilter(o.id)}
-              className={cn("rounded-full px-3 py-1 text-sm", filter === o.id ? "bg-foreground text-background" : "ring-1 ring-foreground/15 hover:bg-muted")}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-        <MatchCalendar
-          initialDate={today}
-          matches={matches.map((m) => ({
-            id: m.id,
-            date: m.date,
-            time: m.time,
-            field: `${m.field}, ${state.leagues.find((l) => l.id === m.leagueId)?.name ?? ""}`,
-            home: state.teams[m.homeId]!,
-            away: state.teams[m.awayId]!,
-            score: started(m) ? `${m.homeGoals}-${m.awayGoals}` : undefined,
-          }))}
-          getHref={(m) => (m.id ? `/partidos/${m.id}` : undefined)}
-        />
+        <Chips options={options} value={filter} onChange={setFilter} label="Filtrar partidos" />
+        <Query q={q}>
+          {(matches) => (
+            <MatchCalendar
+              key={filter}
+              initialDate={today}
+              matches={matches
+                .filter((m) => m.date && (filter === "mios" || filter === "todas" || m.leagueId === filter))
+                .map((m) => ({ id: m.id, date: m.date!, time: m.time ?? "", field: `${m.field ?? ""}, ${m.league}`, home: toTeam(m.home), away: toTeam(m.away), score: isClosed(m.status) || m.status === "en_vivo" ? `${m.homeGoals}-${m.awayGoals}` : undefined }))}
+              getHref={(m) => (m.id ? `/partidos/${m.id}` : undefined)}
+            />
+          )}
+        </Query>
       </div>
     </>
   )

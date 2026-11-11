@@ -28,6 +28,7 @@ export const SessionUser = z.object({
   activeRole: Role,
   teamIds: z.array(z.uuid()),
   playerId: z.uuid().nullable(),
+  prefs: z.object({ whatsapp: z.boolean(), email: z.boolean(), push: z.boolean() }),
 })
 export type SessionUser = z.infer<typeof SessionUser>
 

@@ -1,10 +1,8 @@
 "use client"
 
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
 import { useState } from "react"
 import { BanknoteIcon, GavelIcon, PencilIcon, PlusIcon, SearchIcon, ShieldOffIcon } from "lucide-react"
-import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -16,113 +14,106 @@ import { EmptyState } from "@/components/sport/admin/empty-state"
 import { StatTile } from "@/components/sport/admin/stat-tile"
 import { Crest } from "@/components/sport/brand/crest"
 import { TeamBadge } from "@/components/sport/brand/team-badge"
-import { uid } from "@/lib/proto/seed"
-import { formatDate, timeAgo, whoName } from "@/lib/proto/selectors"
-import { stamp, useNow, useProto } from "@/lib/proto/store"
-import type { PaymentRec, PaymentStatus, TeamRec } from "@/lib/proto/types"
-import { RequireAuth, ScreenHeader } from "./shell"
+import { api } from "@/lib/api/client"
+import { money, useAct, useApi, useInstance } from "@/lib/api/hooks"
+import type { Account, League, Page, PaymentSummary, SanctionRow, TeamDetail, UserRow } from "@/lib/api/types"
+import { Chips, Empty, formatDate, timeAgo, useNow } from "./common"
+import { Query, RequireAuth, ScreenHeader } from "./shell"
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-
-export const mxn = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
-
-function LeagueFilter({ value, onChange, all = "Todas las ligas" }: { value: string; onChange: (v: string) => void; all?: string }) {
-  const { state } = useProto()
-  return (
-    <div role="radiogroup" aria-label="Liga" className="flex flex-wrap gap-2">
-      {[{ id: "todas", name: all }, ...state.leagues].map((l) => (
-        <button
-          key={l.id}
-          type="button"
-          role="radio"
-          aria-checked={value === l.id}
-          onClick={() => onChange(l.id)}
-          className={cn("rounded-full px-3 py-1 text-sm", value === l.id ? "bg-foreground text-background" : "ring-1 ring-foreground/15 hover:bg-muted")}
-        >
-          {l.name}
-        </button>
-      ))}
-    </div>
-  )
+/** Temporadas abiertas (una por liga) para filtrar disciplina y pagos. */
+function useSeasonFilter() {
+  const leagues = useApi<League[]>(["leagues"], "/leagues")
+  const seasons = (leagues.data ?? []).filter((l) => l.currentSeason).map((l) => ({ id: l.currentSeason!.id, label: `${l.name} · ${l.currentSeason!.name}` }))
+  const [picked, setPicked] = useState<string | null>(null)
+  const seasonId = picked ?? seasons[0]?.id ?? null
+  return { seasons, seasonId, setSeasonId: setPicked, loading: leagues.isLoading }
 }
 
 // ---------------------------------------------------------------- equipos
 
-function EditTeamSheet({ team, onClose }: { team: TeamRec; onClose: () => void }) {
-  const { state, dispatch } = useProto()
-  const [name, setName] = useState(team.name)
-  const [short, setShort] = useState(team.short)
-  const [primary, setPrimary] = useState(team.primary)
-  const [secondary, setSecondary] = useState(team.secondary)
-  const [coachId, setCoachId] = useState(team.coachId ?? "")
-  const candidates = state.users.filter((u) => u.active && (u.roles.includes("dt") || u.roles.includes("jugador") || u.id === team.coachId))
-  const options = [{ value: "", label: "Sin DT" }, ...candidates.map((u) => ({ value: u.id, label: `${u.name}${u.teamIds.length && u.id !== team.coachId ? ` (DT de ${u.teamIds.map((t) => state.teams[t]?.short).join(", ")})` : ""}` }))]
-  const nameTaken = Object.values(state.teams).some((t) => t.id !== team.id && t.leagueId === team.leagueId && t.name.trim().toLowerCase() === name.trim().toLowerCase())
+type TeamRow = { id: string; name: string; short: string; primaryColor: string; secondaryColor: string }
 
+function EditTeam({ teamId, onClose }: { teamId: string; onClose: () => void }) {
+  const act = useAct()
+  const q = useApi<TeamDetail>(["team", teamId], `/teams/${teamId}`)
+  const users = useApi<Page<UserRow>>(["users", "all"], "/users?limit=100")
+  const [form, setForm] = useState<{ name: string; short: string; primaryColor: string; secondaryColor: string } | null>(null)
+  const [coach, setCoach] = useState("")
+  const t = q.data
+  const f = form ?? (t ? { name: t.name, short: t.short, primaryColor: t.primaryColor, secondaryColor: t.secondaryColor } : null)
+  const currentDt = t?.staff.find((x) => x.role === "dt")
+  const options = (users.data?.items ?? []).filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))
+  const inv = [["team", teamId], ["teams"]]
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Editar equipo</SheetTitle>
-          <SheetDescription>{state.leagues.find((l) => l.id === team.leagueId)?.name}</SheetDescription>
+          <SheetDescription>El nombre y los colores se ven en tablas, calendario y credenciales.</SheetDescription>
         </SheetHeader>
-        <div className="space-y-4 px-4">
-          <div className="flex justify-center">
-            <Crest initials={short || "?"} primary={primary} secondary={secondary} className="size-24" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="et-name">Nombre</Label>
-            <Input id="et-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={nameTaken} />
-            {nameTaken && <p className="text-xs text-destructive">Ya hay un equipo con ese nombre en la liga.</p>}
-          </div>
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="et-short">Siglas</Label>
-              <Input id="et-short" maxLength={3} value={short} onChange={(e) => setShort(e.target.value.toUpperCase())} />
+        {f && t && (
+          <div className="space-y-4 px-4">
+            <div className="flex justify-center">
+              <Crest initials={f.short || "?"} primary={f.primaryColor} secondary={f.secondaryColor} className="size-24" />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="et-p">Color 1</Label>
-              <Input id="et-p" type="color" value={primary} onChange={(e) => setPrimary(e.target.value)} className="h-9 p-1" />
+              <Label htmlFor="et-name">Nombre</Label>
+              <Input id="et-name" value={f.name} onChange={(e) => setForm({ ...f, name: e.target.value })} />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="et-s">Color 2</Label>
-              <Input id="et-s" type="color" value={secondary} onChange={(e) => setSecondary(e.target.value)} className="h-9 p-1" />
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="et-short">Siglas</Label>
+                <Input id="et-short" maxLength={4} value={f.short} onChange={(e) => setForm({ ...f, short: e.target.value.toUpperCase() })} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="et-p">Color 1</Label>
+                <Input id="et-p" type="color" value={f.primaryColor} onChange={(e) => setForm({ ...f, primaryColor: e.target.value })} className="h-9 p-1" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="et-s">Color 2</Label>
+                <Input id="et-s" type="color" value={f.secondaryColor} onChange={(e) => setForm({ ...f, secondaryColor: e.target.value })} className="h-9 p-1" />
+              </div>
+            </div>
+            <Button className="w-full" variant="outline" onClick={() => act(() => api(`/teams/${teamId}`, { method: "PATCH", body: f }), { success: "Equipo actualizado", invalidate: inv })}>
+              Guardar datos
+            </Button>
+            <div className="space-y-1.5 border-t pt-4">
+              <Label>Director técnico</Label>
+              <p className="text-sm text-muted-foreground">Actual: {currentDt?.name ?? "sin asignar"}</p>
+              <Select items={options} value={coach} onValueChange={(v) => v && setCoach(v)}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Elige una cuenta" />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="flex gap-2">
+                <Button size="sm" disabled={!coach} onClick={() => act(() => api(`/teams/${teamId}/staff`, { method: "PUT", body: { userId: coach, role: "dt" } }), { success: "DT asignado", invalidate: inv })}>
+                  Asignar DT
+                </Button>
+                {currentDt && (
+                  <Button size="sm" variant="ghost" onClick={() => act(() => api(`/teams/${teamId}/staff/${currentDt.userId}`, { method: "DELETE" }), { success: "DT retirado", invalidate: inv })}>
+                    Quitar DT
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                ¿No tiene cuenta?{" "}
+                <Link href="/admin/usuarios?invitar=dt" className="text-brand hover:underline">
+                  Invítalo como DT
+                </Link>
+              </p>
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label>Director técnico</Label>
-            <Select items={options} value={coachId} onValueChange={(v) => setCoachId(v ?? "")}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {options.map((o) => (
-                  <SelectItem key={o.value || "none"} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              ¿No tiene cuenta?{" "}
-              <Link href="/admin/usuarios?invitar=dt" className="text-brand hover:underline">
-                Invítalo como DT
-              </Link>
-              .
-            </p>
-          </div>
-        </div>
+        )}
         <SheetFooter>
-          <Button
-            disabled={name.trim().length < 3 || !short || nameTaken}
-            onClick={() => {
-              const coach = state.users.find((u) => u.id === coachId)
-              dispatch({ type: "updateTeam", teamId: team.id, patch: { name: name.trim(), short, primary, secondary, coachId: coachId || undefined, coach: coach?.name ?? "Por asignar" }, at: stamp(), who: whoName(state) })
-              toast.success("Equipo actualizado")
-              onClose()
-            }}
-          >
-            Guardar
+          <Button variant="ghost" onClick={onClose}>
+            Cerrar
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -131,89 +122,71 @@ function EditTeamSheet({ team, onClose }: { team: TeamRec; onClose: () => void }
 }
 
 export function TeamsAdminScreen() {
-  const { state } = useProto()
-  const [league, setLeague] = useState("todas")
-  const [q, setQ] = useState("")
-  const [editing, setEditing] = useState<TeamRec | null>(null)
-  const teams = Object.values(state.teams)
-    .filter((t) => league === "todas" || t.leagueId === league)
-    .filter((t) => !q || `${t.name} ${t.coach}`.toLowerCase().includes(q.toLowerCase()))
-  const owed = (teamId: string) => state.payments.filter((p) => p.teamId === teamId && p.status !== "pagado").reduce((n, p) => n + p.amount, 0)
-
+  const q = useApi<TeamRow[]>(["teams"], "/teams")
+  const [search, setSearch] = useState("")
+  const [editing, setEditing] = useState<string | null>(null)
   return (
     <RequireAuth roles={["admin"]}>
-      <ScreenHeader title="Equipos" description="Datos, colores y DT de cada equipo." back={{ href: "/admin", label: "Administrar" }} />
+      <ScreenHeader title="Equipos" description="Datos, colores y DT. Los equipos conservan su identidad entre temporadas." back={{ href: "/admin", label: "Administrar" }} />
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <LeagueFilter value={league} onChange={setLeague} />
-          <div className="relative ml-auto min-w-56">
-            <SearchIcon className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
-            <Input placeholder="Buscar equipo o DT" value={q} onChange={(e) => setQ(e.target.value)} className="pl-8" aria-label="Buscar equipo" />
-          </div>
+        <div className="relative max-w-sm">
+          <SearchIcon className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+          <Input placeholder="Buscar equipo" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-8" aria-label="Buscar equipo" />
         </div>
-        {teams.length === 0 ? (
-          <EmptyState icon={SearchIcon} title="Sin equipos" description="Los equipos se crean al dar de alta una liga." action={<Button render={<Link href="/admin/nueva-liga" />} nativeButton={false}>Nueva liga</Button>} />
-        ) : (
-          <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
-            {teams.map((t) => {
-              const debt = owed(t.id)
-              const pending = t.playerIds.filter((p) => state.players[p]?.status === "pendiente").length
-              return (
-                <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <Link href={`/equipos/${t.id}`} className="min-w-48 flex-1">
-                    <TeamBadge team={t} size="md" />
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {state.leagues.find((l) => l.id === t.leagueId)?.name} · DT {t.coachId ? t.coach : <span className="text-amber-700 dark:text-amber-400">sin asignar</span>}
-                    </span>
-                  </Link>
-                  <span className="w-24 text-sm text-muted-foreground">
-                    {t.playerIds.length} jugadores{pending ? <span className="block text-xs">{pending} por validar</span> : null}
-                  </span>
-                  {state.config.modules.pagos && <span className={cn("w-24 text-right text-sm tabular-nums", debt > 0 ? "font-semibold text-red-700 dark:text-red-400" : "text-muted-foreground")}>{debt > 0 ? mxn.format(debt) : "Al corriente"}</span>}
-                  <Button variant="outline" size="sm" onClick={() => setEditing(t)}>
-                    <PencilIcon /> Editar
-                  </Button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+        <Query q={q}>
+          {(teams) => {
+            const list = teams.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()))
+            return list.length === 0 ? (
+              <Empty>Sin equipos. Se crean al inscribirlos en una temporada.</Empty>
+            ) : (
+              <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+                {list.map((t) => (
+                  <li key={t.id} className="flex items-center gap-3 px-4 py-3">
+                    <Link href={`/equipos/${t.id}`} className="min-w-0 flex-1">
+                      <TeamBadge team={{ id: t.id, name: t.name, short: t.short, primary: t.primaryColor, secondary: t.secondaryColor }} size="md" />
+                    </Link>
+                    <Button variant="outline" size="sm" onClick={() => setEditing(t.id)}>
+                      <PencilIcon /> Editar
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )
+          }}
+        </Query>
       </div>
-      {editing && <EditTeamSheet key={editing.id} team={editing} onClose={() => setEditing(null)} />}
+      {editing && <EditTeam teamId={editing} onClose={() => setEditing(null)} />}
     </RequireAuth>
   )
 }
 
 // ---------------------------------------------------------------- disciplina
 
-function SanctionSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const { state, dispatch } = useProto()
+function SanctionSheet({ seasonId, open, onOpenChange }: { seasonId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+  const act = useAct()
   const [q, setQ] = useState("")
-  const [pick, setPick] = useState<{ playerId: string; teamId: string } | null>(null)
+  const [pick, setPick] = useState<{ id: string; name: string } | null>(null)
   const [games, setGames] = useState(1)
   const [reason, setReason] = useState("")
-  const matches = q.trim().length < 2 ? [] : Object.values(state.teams).flatMap((t) => t.playerIds.filter((pid) => state.players[pid]?.name.toLowerCase().includes(q.toLowerCase())).map((pid) => ({ playerId: pid, teamId: t.id }))).slice(0, 8)
+  const found = useApi<{ id: string; name: string; teams: string[] }[]>(["players", q], open && q.trim().length >= 2 ? `/players?q=${encodeURIComponent(q.trim())}` : null)
   const close = () => {
     onOpenChange(false)
     setQ("")
     setPick(null)
-    setGames(1)
     setReason("")
+    setGames(1)
   }
   return (
     <Sheet open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Nueva sanción</SheetTitle>
-          <SheetDescription>El jugador no aparece como elegible en la cédula mientras cumpla la sanción.</SheetDescription>
+          <SheetDescription>El jugador no aparece como elegible en el pase de lista mientras cumpla la sanción.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4">
           {pick ? (
             <div className="flex items-center justify-between rounded-xl bg-muted p-3">
-              <span>
-                <span className="block font-semibold">{state.players[pick.playerId]?.name}</span>
-                <span className="text-sm text-muted-foreground">{state.teams[pick.teamId]?.name}</span>
-              </span>
+              <span className="font-semibold">{pick.name}</span>
               <Button variant="ghost" size="sm" onClick={() => setPick(null)}>
                 Cambiar
               </Button>
@@ -223,10 +196,10 @@ function SanctionSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
               <Label htmlFor="sn-q">Jugador</Label>
               <Input id="sn-q" autoFocus placeholder="Escribe su nombre" value={q} onChange={(e) => setQ(e.target.value)} />
               <ul className="space-y-1">
-                {matches.map((m) => (
-                  <li key={`${m.playerId}-${m.teamId}`}>
-                    <button type="button" onClick={() => setPick(m)} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted">
-                      {state.players[m.playerId]?.name} <span className="text-muted-foreground">· {state.teams[m.teamId]?.name}</span>
+                {(found.data ?? []).map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => setPick(p)} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted">
+                      {p.name} <span className="text-muted-foreground">· {p.teams.join(", ")}</span>
                     </button>
                   </li>
                 ))}
@@ -235,7 +208,7 @@ function SanctionSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           )}
           <div className="space-y-1.5">
             <Label htmlFor="sn-games">Partidos de suspensión</Label>
-            <Input id="sn-games" type="number" min={1} max={20} value={games} onChange={(e) => setGames(Math.max(1, Number(e.target.value) || 1))} className="w-24" />
+            <Input id="sn-games" type="number" min={1} max={50} value={games} onChange={(e) => setGames(Math.max(1, Number(e.target.value) || 1))} className="w-24" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="sn-reason">Motivo</Label>
@@ -243,14 +216,7 @@ function SanctionSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           </div>
         </div>
         <SheetFooter>
-          <Button
-            disabled={!pick || reason.trim().length < 5}
-            onClick={() => {
-              dispatch({ type: "addSanction", sanction: { id: uid("s"), playerId: pick!.playerId, teamId: pick!.teamId, kind: "manual", games, reason: reason.trim(), at: stamp(), active: true }, who: whoName(state) })
-              toast.success("Sanción registrada. Avisamos al DT.")
-              close()
-            }}
-          >
+          <Button disabled={!pick || reason.trim().length < 5} onClick={async () => (await act(() => api("/sanctions", { body: { seasonId, playerId: pick!.id, games, reason } }), { success: "Sanción registrada. Avisamos al DT.", invalidate: [["sanctions"]] })) && close()}>
             <GavelIcon /> Aplicar sanción
           </Button>
         </SheetFooter>
@@ -260,287 +226,249 @@ function SanctionSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o
 }
 
 export function DisciplineScreen() {
-  const { state, dispatch } = useProto()
+  const act = useAct()
   const now = useNow(60_000)
-  const [league, setLeague] = useState("todas")
+  const { seasons, seasonId, setSeasonId } = useSeasonFilter()
   const [open, setOpen] = useState(false)
-  const list = state.sanctions.filter((s) => league === "todas" || state.teams[s.teamId]?.leagueId === league)
-  const active = list.filter((s) => s.active)
-  const history = list.filter((s) => !s.active)
-  const kind = { roja: "Roja", amarillas: "Amarillas", manual: "Manual" }
-
-  const Row = ({ s }: { s: (typeof list)[number] }) => {
-    const p = state.players[s.playerId]
-    const t = state.teams[s.teamId]
+  const q = useApi<SanctionRow[]>(["sanctions", seasonId], seasonId ? `/seasons/${seasonId}/sanctions` : null)
+  const kind = { roja: "Roja", doble_amarilla: "Doble amarilla", amarillas: "Amarillas", manual: "Manual" }
+  const Row = ({ s }: { s: SanctionRow }) => {
+    const active = s.remaining > 0 && !s.liftedAt
     return (
       <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-        <span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", s.kind === "roja" ? "bg-red-600 text-white" : s.kind === "amarillas" ? "bg-yellow-400 text-black" : "bg-muted")}>{kind[s.kind]}</span>
+        <span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold", s.kind === "roja" || s.kind === "doble_amarilla" ? "bg-red-600 text-white" : s.kind === "amarillas" ? "bg-yellow-400 text-black" : "bg-muted")}>{kind[s.kind]}</span>
         <span className="min-w-48 flex-1">
-          <Link href={`/jugadores/${s.playerId}`} className="font-medium hover:underline">
-            {p?.name}
-          </Link>
+          {s.playerId ? (
+            <Link href={`/jugadores/${s.playerId}`} className="font-medium hover:underline">
+              {s.player}
+            </Link>
+          ) : (
+            <span className="font-medium">{s.team}</span>
+          )}
           <span className="block text-xs text-muted-foreground">
-            {t?.name} · {s.reason} · {now ? timeAgo(s.at, now) : ""}
+            {s.team} · {s.reason} · {now ? timeAgo(s.createdAt, now) : ""}
           </span>
         </span>
-        <span className="text-sm tabular-nums">{s.active ? `Faltan ${p?.suspendedGames ?? s.games} de ${s.games}` : "Cumplida"}</span>
-        {s.active && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              dispatch({ type: "liftSanction", id: s.id, at: stamp(), who: whoName(state) })
-              toast(`Sanción de ${p?.name} levantada`)
-            }}
-          >
+        <span className="text-sm tabular-nums">{s.liftedAt ? "Levantada" : active ? `Faltan ${s.remaining} de ${s.games}` : "Cumplida"}</span>
+        {active && (
+          <Button variant="outline" size="sm" onClick={() => act(() => api(`/sanctions/${s.id}/lift`, { body: { reason: "Levantada por el administrador" } }), { success: `Sanción de ${s.player} levantada`, invalidate: [["sanctions"]] })}>
             <ShieldOffIcon /> Levantar
           </Button>
         )}
       </li>
     )
   }
-
   return (
     <RequireAuth roles={["admin"]}>
       <ScreenHeader
         title="Disciplina"
-        description="Suspensiones automáticas por roja y por amarillas acumuladas, y sanciones manuales."
+        description="Suspensiones automáticas por roja y amarillas acumuladas, y sanciones manuales."
         back={{ href: "/admin", label: "Administrar" }}
         actions={
-          <Button onClick={() => setOpen(true)}>
-            <PlusIcon /> Nueva sanción
-          </Button>
+          seasonId && (
+            <Button onClick={() => setOpen(true)}>
+              <PlusIcon /> Nueva sanción
+            </Button>
+          )
         }
       />
-      <div className="space-y-6">
-        <LeagueFilter value={league} onChange={setLeague} />
-        <div className="grid gap-3 sm:grid-cols-3">
-          {state.leagues
-            .filter((l) => league === "todas" || l.id === league)
-            .map((l) => (
-              <Link key={l.id} href={`/ligas/${l.id}?tab=reglas`} className="rounded-2xl bg-card p-4 text-sm ring-1 ring-foreground/10 hover:ring-brand">
-                <span className="block font-semibold">{l.name}</span>
-                <span className="text-muted-foreground">
-                  {l.discipline.yellowsForSuspension} amarillas = 1 partido. Roja = {l.discipline.redGames} {l.discipline.redGames === 1 ? "partido" : "partidos"}.
-                </span>
-              </Link>
-            ))}
+      {seasonId ? (
+        <div className="space-y-6">
+          {seasons.length > 1 && <Chips options={seasons} value={seasonId} onChange={setSeasonId} label="Temporada" />}
+          <Query q={q}>
+            {(rows) => {
+              const active = rows.filter((s) => s.remaining > 0 && !s.liftedAt)
+              const history = rows.filter((s) => !(s.remaining > 0 && !s.liftedAt))
+              return (
+                <>
+                  <section className="space-y-2">
+                    <h2 className="font-display text-2xl font-extrabold">Activas ({active.length})</h2>
+                    {active.length ? (
+                      <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+                        {active.map((s) => (
+                          <Row key={s.id} s={s} />
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">Nadie está suspendido.</p>
+                    )}
+                  </section>
+                  {history.length > 0 && (
+                    <section className="space-y-2">
+                      <h2 className="font-display text-2xl font-extrabold">Historial</h2>
+                      <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+                        {history.map((s) => (
+                          <Row key={s.id} s={s} />
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                </>
+              )
+            }}
+          </Query>
+          <SanctionSheet seasonId={seasonId} open={open} onOpenChange={setOpen} />
         </div>
-        <section className="space-y-2">
-          <h2 className="font-display text-2xl font-extrabold">Activas ({active.length})</h2>
-          {active.length ? (
-            <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
-              {active.map((s) => (
-                <Row key={s.id} s={s} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">Nadie está suspendido.</p>
-          )}
-        </section>
-        {history.length > 0 && (
-          <section className="space-y-2">
-            <h2 className="font-display text-2xl font-extrabold">Historial</h2>
-            <ul className="divide-y overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
-              {history.map((s) => (
-                <Row key={s.id} s={s} />
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
-      <SanctionSheet open={open} onOpenChange={setOpen} />
+      ) : (
+        <Empty>No hay temporadas abiertas.</Empty>
+      )}
     </RequireAuth>
   )
 }
 
 // ---------------------------------------------------------------- pagos
 
-const statusStyles: Record<PaymentStatus, string> = {
-  pagado: "text-emerald-700 dark:text-emerald-400",
-  pendiente: "text-amber-700 dark:text-amber-400",
-  vencido: "text-red-700 dark:text-red-400",
-}
-const statusLabels: Record<PaymentStatus, string> = { pagado: "Pagado", pendiente: "Pendiente", vencido: "Vencido" }
-
-/** Estado de cuenta de un equipo. El admin registra pagos y cargos; el DT solo consulta. */
-export function TeamAccount({ teamId, manage }: { teamId: string; manage: boolean }) {
-  const { state, dispatch } = useProto()
-  const [payId, setPayId] = useState<string | null>(null)
-  const [method, setMethod] = useState<NonNullable<PaymentRec["method"]>>("efectivo")
-  const [charge, setCharge] = useState(false)
-  const [concept, setConcept] = useState("")
-  const [amount, setAmount] = useState("")
-  const items = state.payments.filter((p) => p.teamId === teamId).sort((a, b) => b.date.localeCompare(a.date))
-  const owed = items.filter((i) => i.status !== "pagado").reduce((s, i) => s + i.amount, 0)
-  const paying = items.find((i) => i.id === payId)
-  const team = state.teams[teamId]!
-
+function TeamAccountPanel({ seasonTeamId, team }: { seasonTeamId: string; team: string }) {
+  const act = useAct()
+  const q = useApi<Account>(["account", seasonTeamId], `/season-teams/${seasonTeamId}/account`)
+  const [paying, setPaying] = useState<string | null>(null)
+  const [method, setMethod] = useState<"efectivo" | "transferencia" | "tarjeta">("efectivo")
+  const [charge, setCharge] = useState({ open: false, description: "", amount: "", concept: "otro" as "multa" | "otro" })
+  const inv = [["account"], ["payments-summary"]]
   return (
-    <section className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
-      <header className="flex flex-wrap items-end justify-between gap-3 border-b p-4">
-        <div>
-          <p className="text-sm text-muted-foreground">Estado de cuenta</p>
-          <h3 className="font-display text-2xl leading-none font-extrabold">{team.name}</h3>
-        </div>
-        <div className="text-right">
-          <p className="text-xs text-muted-foreground">Saldo pendiente</p>
-          <p className={cn("font-display text-3xl leading-none font-black tabular-nums", owed > 0 && "text-red-700 dark:text-red-400")}>{mxn.format(owed)}</p>
-        </div>
-      </header>
-      <ul className="divide-y">
-        {items.length === 0 && <li className="p-4 text-sm text-muted-foreground">Sin movimientos.</li>}
-        {items.map((i) => (
-          <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-            <div className="min-w-0">
-              <p className="truncate">{i.concept}</p>
-              <p className="text-xs text-muted-foreground">
-                {formatDate(i.date, { day: "numeric", month: "short" })}
-                {i.method ? ` · ${i.method}` : ""}
-              </p>
+    <Query q={q}>
+      {(a) => (
+        <section className="overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+          <header className="flex items-end justify-between gap-3 border-b p-4">
+            <h3 className="font-display text-2xl leading-none font-extrabold">{team}</h3>
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground">Saldo pendiente</p>
+              <p className={cn("font-display text-3xl leading-none font-black tabular-nums", a.owed > 0 && "text-red-700 dark:text-red-400")}>{money(a.owed)}</p>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="font-medium tabular-nums">{mxn.format(i.amount)}</p>
-                <p className={cn("text-xs font-medium", statusStyles[i.status])}>{statusLabels[i.status]}</p>
-              </div>
-              {manage && i.status !== "pagado" && (
-                <Button size="sm" variant="outline" onClick={() => setPayId(i.id)}>
-                  Cobrar
-                </Button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
-      {manage ? (
-        <footer className="space-y-3 border-t p-4">
-          {paying && (
-            <div className="space-y-2 rounded-xl bg-muted/60 p-3">
-              <p className="text-sm">
-                Registrar pago de <strong>{paying.concept}</strong> por {mxn.format(paying.amount)}
-              </p>
-              <div className="flex flex-wrap gap-1">
-                {(["efectivo", "transferencia", "tarjeta"] as const).map((m) => (
-                  <Button key={m} size="sm" variant={method === m ? "default" : "outline"} onClick={() => setMethod(m)}>
-                    {m[0]!.toUpperCase() + m.slice(1)}
+          </header>
+          <ul className="divide-y">
+            {a.items.map((i) => (
+              <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <span className="block truncate">{i.description}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {i.dueDate ? `Vence ${formatDate(i.dueDate, { day: "numeric", month: "short" })}` : ""} {i.method ? `· ${i.method}` : ""}
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="text-right">
+                    <span className="block font-medium tabular-nums">{money(i.amount)}</span>
+                    <span className={cn("text-xs font-medium", { pagado: "text-emerald-700 dark:text-emerald-400", pendiente: "text-amber-700 dark:text-amber-400", vencido: "text-red-700 dark:text-red-400", cancelado: "text-muted-foreground" }[i.status])}>{{ pagado: "Pagado", pendiente: "Pendiente", vencido: "Vencido", cancelado: "Cancelado" }[i.status]}</span>
+                  </span>
+                  {(i.status === "pendiente" || i.status === "vencido") && (
+                    <Button size="sm" variant="outline" onClick={() => setPaying(i.id)}>
+                      Cobrar
+                    </Button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <footer className="space-y-3 border-t p-4">
+            {paying && (
+              <div className="space-y-2 rounded-xl bg-muted/60 p-3">
+                <div className="flex flex-wrap gap-1">
+                  {(["efectivo", "transferencia", "tarjeta"] as const).map((m) => (
+                    <Button key={m} size="sm" variant={method === m ? "default" : "outline"} onClick={() => setMethod(m)}>
+                      {m[0]!.toUpperCase() + m.slice(1)}
+                    </Button>
+                  ))}
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setPaying(null)}>
+                    Cancelar
                   </Button>
-                ))}
+                  <Button size="sm" onClick={async () => (await act(() => api(`/payments/${paying}/pay`, { body: { method } }), { success: "Pago registrado", invalidate: inv })) && setPaying(null)}>
+                    Confirmar pago
+                  </Button>
+                  <Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={async () => (await act(() => api(`/payments/${paying}/cancel`, { body: { reason: "Cancelado por el administrador" } }), { success: "Cargo cancelado", invalidate: inv })) !== undefined && setPaying(null)}>
+                    Cancelar cargo
+                  </Button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="ghost" onClick={() => setPayId(null)}>
-                  Cancelar
-                </Button>
+            )}
+            {charge.open ? (
+              <div className="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
+                <Input placeholder="Concepto (p. ej. Multa por no presentarse)" value={charge.description} onChange={(e) => setCharge({ ...charge, description: e.target.value })} aria-label="Concepto" />
+                <Input type="number" min={1} placeholder="$" value={charge.amount} onChange={(e) => setCharge({ ...charge, amount: e.target.value })} aria-label="Monto en pesos" />
                 <Button
-                  size="sm"
-                  onClick={() => {
-                    dispatch({ type: "pay", id: paying.id, method, at: stamp(), who: whoName(state) })
-                    setPayId(null)
-                    toast.success("Pago registrado")
-                  }}
+                  disabled={charge.description.trim().length < 3 || !(Number(charge.amount) > 0)}
+                  onClick={async () => (await act(() => api("/payments", { body: { seasonTeamId, concept: charge.concept, description: charge.description.trim(), amount: Math.round(Number(charge.amount) * 100) } }), { success: "Cargo agregado", invalidate: inv })) && setCharge({ open: false, description: "", amount: "", concept: "otro" })}
                 >
-                  Confirmar pago
+                  Agregar
                 </Button>
               </div>
-            </div>
-          )}
-          {charge ? (
-            <div className="grid gap-2 sm:grid-cols-[1fr_8rem_auto]">
-              <Input placeholder="Concepto (p. ej. Multa por no presentarse)" value={concept} onChange={(e) => setConcept(e.target.value)} aria-label="Concepto" />
-              <Input type="number" min={1} placeholder="Monto" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Monto" />
-              <Button
-                disabled={concept.trim().length < 3 || !(Number(amount) > 0)}
-                onClick={() => {
-                  dispatch({ type: "addPayment", payment: { id: uid("pay"), teamId, concept: concept.trim(), amount: Number(amount), date: new Date(stamp()).toISOString().slice(0, 10), status: "pendiente" }, at: stamp(), who: whoName(state) })
-                  setCharge(false)
-                  setConcept("")
-                  setAmount("")
-                  toast.success("Cargo agregado")
-                }}
-              >
-                Agregar
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => setCharge({ ...charge, open: true })}>
+                <PlusIcon /> Nuevo cargo
               </Button>
-            </div>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setCharge(true)}>
-              <PlusIcon /> Nuevo cargo
-            </Button>
-          )}
-        </footer>
-      ) : (
-        owed > 0 && (
-          <footer className="border-t p-4 text-sm text-muted-foreground">
-            Paga en la caseta de la sede o por transferencia y envía el comprobante a {state.config.contactPhone}. El pago en línea llega con el paquete Premium.
+            )}
           </footer>
-        )
+        </section>
       )}
-    </section>
+    </Query>
   )
 }
 
 export function PaymentsScreen() {
-  const { state } = useProto()
-  const search = useSearchParams()
-  const [league, setLeague] = useState("todas")
-  const [status, setStatus] = useState<PaymentStatus | "todos">((search.get("estado") as PaymentStatus) ?? "todos")
-  const [teamId, setTeamId] = useState<string | null>(null)
-  const teamIds = new Set(Object.values(state.teams).filter((t) => league === "todas" || t.leagueId === league).map((t) => t.id))
-  const pays = state.payments.filter((p) => teamIds.has(p.teamId))
-  const sum = (s: PaymentStatus) => pays.filter((p) => p.status === s).reduce((n, p) => n + p.amount, 0)
-  const byTeam = [...teamIds]
-    .map((id) => {
-      const mine = pays.filter((p) => p.teamId === id)
-      return { team: state.teams[id]!, owed: mine.filter((p) => p.status !== "pagado").reduce((n, p) => n + p.amount, 0), overdue: mine.some((p) => p.status === "vencido"), paid: mine.filter((p) => p.status === "pagado").reduce((n, p) => n + p.amount, 0) }
-    })
-    .filter((r) => status === "todos" || (status === "vencido" ? r.overdue : status === "pendiente" ? r.owed > 0 : r.owed === 0))
-    .sort((a, b) => Number(b.overdue) - Number(a.overdue) || b.owed - a.owed)
-
-  if (!state.config.modules.pagos) {
+  const { data: inst } = useInstance()
+  const { seasons, seasonId, setSeasonId } = useSeasonFilter()
+  const [status, setStatus] = useState<"todos" | "vencido" | "saldo" | "corriente">("todos")
+  const [team, setTeam] = useState<{ id: string; name: string } | null>(null)
+  const q = useApi<PaymentSummary>(["payments-summary", seasonId], seasonId ? `/seasons/${seasonId}/payments/summary` : null)
+  if (inst?.setupDone && !inst.modules.pagos) {
     return (
       <RequireAuth roles={["admin"]}>
-        <EmptyState icon={BanknoteIcon} title="El módulo de pagos está apagado" description="Actívalo en Configuración, paquete Premium." action={<Button render={<Link href="/admin/configuracion?tab=paquete" />} nativeButton={false}>Ir a configuración</Button>} />
+        <EmptyState icon={BanknoteIcon} title="El módulo de pagos está apagado" description="Actívalo en Configuración." action={<Button render={<Link href="/admin/configuracion?tab=modulos" />} nativeButton={false}>Ir a configuración</Button>} />
       </RequireAuth>
     )
   }
-
   return (
     <RequireAuth roles={["admin"]}>
       <ScreenHeader title="Pagos" description="Inscripciones, arbitrajes y multas por equipo." back={{ href: "/admin", label: "Administrar" }} />
-      <div className="space-y-6">
-        <LeagueFilter value={league} onChange={setLeague} />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Cobrado" value={mxn.format(sum("pagado"))} icon={BanknoteIcon} tone="brand" />
-          <StatTile label="Por cobrar" value={mxn.format(sum("pendiente"))} note={plural(pays.filter((p) => p.status === "pendiente").length, "cargo", "cargos")} />
-          <StatTile label="Vencido" value={mxn.format(sum("vencido"))} note={plural(pays.filter((p) => p.status === "vencido").length, "cargo", "cargos")} tone={sum("vencido") ? "alert" : "default"} />
-          <StatTile label="Equipos al corriente" value={`${byTeam.filter((r) => r.owed === 0).length}/${teamIds.size}`} />
+      {!seasonId ? (
+        <Empty>No hay temporadas abiertas.</Empty>
+      ) : (
+        <div className="space-y-6">
+          {seasons.length > 1 && <Chips options={seasons} value={seasonId} onChange={(v) => (setSeasonId(v), setTeam(null))} label="Temporada" />}
+          <Query q={q}>
+            {(s) => {
+              const rows = s.teams.filter((t) => status === "todos" || (status === "vencido" ? t.overdue : status === "saldo" ? t.owed > 0 : t.owed === 0))
+              return (
+                <>
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <StatTile label="Cobrado" value={money(s.paid)} icon={BanknoteIcon} tone="brand" />
+                    <StatTile label="Por cobrar" value={money(s.pending)} />
+                    <StatTile label="Vencido" value={money(s.overdue)} tone={s.overdue ? "alert" : "default"} />
+                    <StatTile label="Al corriente" value={`${s.teams.filter((t) => t.owed === 0).length}/${s.teams.length}`} />
+                  </div>
+                  <Chips
+                    options={[
+                      { id: "todos", label: "Todos" },
+                      { id: "vencido", label: "Vencidos" },
+                      { id: "saldo", label: "Con saldo" },
+                      { id: "corriente", label: "Al corriente" },
+                    ]}
+                    value={status}
+                    onChange={setStatus}
+                    label="Estado"
+                  />
+                  <div className="grid gap-6 lg:grid-cols-[1fr_minmax(0,26rem)]">
+                    <ul className="divide-y self-start overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
+                      {rows.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">Ningún equipo en este filtro.</li>}
+                      {rows.map((r) => (
+                        <li key={r.seasonTeamId}>
+                          <button type="button" aria-pressed={team?.id === r.seasonTeamId} onClick={() => setTeam({ id: r.seasonTeamId, name: r.team })} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50", team?.id === r.seasonTeamId && "bg-muted")}>
+                            <span className="min-w-0 flex-1 font-medium">{r.team}</span>
+                            {r.overdue && <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">Vencido</span>}
+                            <span className={cn("w-24 text-right text-sm font-semibold tabular-nums", r.owed ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>{r.owed ? money(r.owed) : "Al corriente"}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="lg:sticky lg:top-20 lg:self-start">{team ? <TeamAccountPanel key={team.id} seasonTeamId={team.id} team={team.name} /> : <Empty>Elige un equipo para ver su estado de cuenta y registrar pagos.</Empty>}</div>
+                  </div>
+                </>
+              )
+            }}
+          </Query>
         </div>
-        <div className="flex flex-wrap gap-1">
-          {(["todos", "vencido", "pendiente", "pagado"] as const).map((s) => (
-            <Button key={s} size="sm" variant={status === s ? "default" : "outline"} onClick={() => setStatus(s)}>
-              {s === "todos" ? "Todos" : s === "pagado" ? "Al corriente" : s === "pendiente" ? "Con saldo" : "Vencidos"}
-            </Button>
-          ))}
-        </div>
-        <div className="grid gap-6 lg:grid-cols-[1fr_minmax(0,26rem)]">
-          <ul className="divide-y self-start overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
-            {byTeam.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">Ningún equipo en este filtro.</li>}
-            {byTeam.map((r) => (
-              <li key={r.team.id}>
-                <button type="button" aria-pressed={teamId === r.team.id} onClick={() => setTeamId(r.team.id)} className={cn("flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-muted/50", teamId === r.team.id && "bg-muted")}>
-                  <span className="min-w-0 flex-1">
-                    <TeamBadge team={r.team} size="sm" />
-                  </span>
-                  {r.overdue && <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white uppercase">Vencido</span>}
-                  <span className={cn("w-24 text-right text-sm font-semibold tabular-nums", r.owed ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400")}>{r.owed ? mxn.format(r.owed) : "Al corriente"}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="lg:sticky lg:top-20 lg:self-start">
-            {teamId ? <TeamAccount teamId={teamId} manage /> : <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">Elige un equipo para ver su estado de cuenta y registrar pagos.</p>}
-          </div>
-        </div>
-      </div>
+      )}
     </RequireAuth>
   )
 }

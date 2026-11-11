@@ -297,6 +297,7 @@ export class AuthService {
       activeRole,
       teamIds,
       playerId,
+      prefs: user.prefs,
     }
   }
 }

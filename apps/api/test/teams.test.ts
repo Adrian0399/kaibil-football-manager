@@ -91,6 +91,8 @@ describe("validación del registro", () => {
     const profile = (await anon.get(`/players/${juan.playerId}`)).body
     expect(profile.teams.map((t: { team: string }) => t.team).sort()).toEqual(["Leones", "Tigres FC"])
     expect(profile.birthDate).toBeUndefined()
+    expect(profile.stats).toHaveLength(2)
+    expect(profile.stats[0]).toMatchObject({ pj: 0, goals: 0, last: [] })
     expect((await juan.client.get(`/players/${juan.playerId}`)).body.birthDate).toBe("1995-03-01")
   })
 

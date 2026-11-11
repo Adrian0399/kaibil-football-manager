@@ -9,7 +9,7 @@ export function ActivityLog({ items }: { items: { who: string; action: string; d
             <strong className="font-semibold">{i.who}</strong> {i.action}
           </p>
           <p className="text-xs text-muted-foreground">
-            {i.detail}. {i.when}
+            {[i.detail, i.when].filter(Boolean).join(" · ")}
           </p>
         </li>
       ))}

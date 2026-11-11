@@ -3,109 +3,84 @@
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
-import { AlertTriangleIcon, CalendarClockIcon, CheckCircle2Icon, GavelIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
-import { toast } from "sonner"
+import { BanIcon, CalendarClockIcon, GavelIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { cn } from "@/lib/utils"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import { MatchReport } from "@/components/sport/matches/match-report"
 import { MatchTimeline } from "@/components/sport/matches/match-timeline"
 import { Scoreboard } from "@/components/sport/matches/scoreboard"
 import { LineupPitch } from "@/components/sport/teams/lineup-pitch"
-import { uid } from "@/lib/proto/seed"
-import { clockLabel, formatDate, leagueOf, PHASE_NAMES, refName, referees, scoreFromEvents, shortName, toTimeline, whoName } from "@/lib/proto/selectors"
-import { stamp, useNow, useProto } from "@/lib/proto/store"
-import type { EventRec, LeagueRec, MatchRec, ProtoState, ProtoView } from "@/lib/proto/types"
-import { UrlTabs } from "./common"
-import { NotFound } from "./shell"
+import { api } from "@/lib/api/client"
+import { isClosed, isLive, uiStatus, useAct, useApi, useSession } from "@/lib/api/hooks"
+import type { MatchDetail, Page, Season, UserRow, Venue } from "@/lib/api/types"
+import { clockLabel, formatDate, UrlTabs, useNow } from "./common"
+import { NotFound, Query } from "./shell"
 
-const formationsByModality: Record<string, string> = { "5v5": "5v5 1-2-1-1", "6v6": "6v6 1-2-2-1", "7v7": "7v7 1-3-2-1", "9v9": "9v9 1-3-3-2", "11v11": "11v11 1-4-4-2" }
+const short = (n: string | null | undefined) => {
+  if (!n) return ""
+  const p = n.split(" ")
+  return p.length > 1 ? `${p[0]![0]}. ${p.slice(1).join(" ")}` : n
+}
 
-export function reportSides(state: ProtoState, m: MatchRec) {
-  const side = (s: "local" | "visita") => {
-    const teamId = s === "local" ? m.homeId : m.awayId
-    const evs = m.events.filter((e) => e.side === s)
-    const goals = evs.filter((e) => e.type === "gol" || e.type === "penal")
+/** Cédula a partir de los eventos (lo que muestra MatchReport). */
+export function reportSides(m: MatchDetail, season: Season) {
+  const team = (id: string) => {
+    const t = season.teams.find((x) => x.id === id)!
+    return { id: t.id, name: t.name, short: t.short, primary: t.primaryColor, secondary: t.secondaryColor }
+  }
+  const side = (id: string, goals: number) => {
+    const evs = m.events.filter((e) => e.seasonTeamId === id)
     const count = new Map<string, number>()
-    goals.forEach((g) => count.set(g.playerId, (count.get(g.playerId) ?? 0) + 1))
+    for (const e of evs.filter((e) => e.type === "gol" || e.type === "penal")) count.set(e.player ?? "", (count.get(e.player ?? "") ?? 0) + 1)
     return {
-      team: state.teams[teamId]!,
-      goals: s === "local" ? m.homeGoals : m.awayGoals,
-      scorers: [...count.entries()].map(([pid, n]) => `${shortName(state.players[pid]?.name ?? "")}${n > 1 ? ` (${n})` : ""}`),
-      yellow: evs.filter((e) => e.type === "amarilla").map((e) => shortName(state.players[e.playerId]?.name ?? "")),
-      red: evs.filter((e) => e.type === "roja").map((e) => shortName(state.players[e.playerId]?.name ?? "")),
-      signed: m.signed,
+      team: team(id),
+      goals,
+      scorers: [...count].map(([p, n]) => `${short(p)}${n > 1 ? ` (${n})` : ""}`),
+      yellow: evs.filter((e) => e.type === "amarilla").map((e) => short(e.player)),
+      red: evs.filter((e) => e.type === "roja").map((e) => short(e.player)),
+      signed: !!m.signedAt,
     }
   }
-  return { home: side("local"), away: side("visita") }
+  return { home: side(m.homeId, m.homeGoals), away: side(m.awayId, m.awayGoals) }
 }
 
-export function canReferee(state: ProtoView, m: MatchRec) {
-  return state.role === "admin" || (state.role === "arbitro" && m.refereeId === state.userId)
+export function timelineOf(m: MatchDetail) {
+  return [...m.events]
+    .filter((e) => e.type !== "mvp" && e.type !== "azul")
+    .sort((a, b) => (a.minute ?? 999) - (b.minute ?? 999))
+    .map((e) => ({ minute: e.minute ?? 0, type: e.type as "gol", side: e.seasonTeamId === m.homeId ? ("local" as const) : ("visita" as const), player: short(e.player), related: undefined }))
 }
 
-function lineupFor(state: ProtoState, m: MatchRec, league: LeagueRec, side: "home" | "away") {
-  const team = state.teams[side === "home" ? m.homeId : m.awayId]!
-  const ids = m.checkIn[side].length ? m.checkIn[side] : team.lineup.length ? team.lineup : team.playerIds
-  const order = { POR: 0, DEF: 1, MED: 2, DEL: 3 }
-  const players = ids
-    .map((id) => state.players[id]!)
-    .filter(Boolean)
-    .sort((a, b) => order[a.position] - order[b.position])
-    .map((p) => ({ number: p.number, name: p.name.split(" ").slice(-1)[0] ?? p.name }))
-  return { team, formation: team.formation || formationsByModality[league.modality] || "7v7 1-3-2-1", players }
-}
+// ---------------------------------------------------------------- programar (admin)
 
-/** Conflictos al mover un partido (ROADMAP 5.2): cancha ocupada, cancha bloqueada, árbitro traslapado, equipo con dos partidos ese día. */
-export function scheduleConflicts(state: ProtoState, match: MatchRec, date: string, time: string, field: string, refereeId: string) {
-  const out: { level: "error" | "aviso"; text: string }[] = []
-  const league = leagueOf(state, match.leagueId)
-  const others = state.matches.filter((m) => m.id !== match.id && m.date === date)
-  const sameSlot = others.filter((m) => m.time === time)
-  const venueLeagues = new Set(state.leagues.filter((l) => l.venueId === league?.venueId).map((l) => l.id))
-  const clash = sameSlot.find((m) => m.field === field && venueLeagues.has(m.leagueId))
-  if (clash) out.push({ level: "error", text: `${field} ya tiene ${state.teams[clash.homeId]?.name} vs ${state.teams[clash.awayId]?.name} a las ${time}.` })
-  const block = state.blocks.find((b) => b.venueId === league?.venueId && b.field === field && b.date === date)
-  if (block) out.push({ level: "error", text: `${field} está bloqueada ese día: ${block.reason}.` })
-  const ref = sameSlot.find((m) => m.refereeId === refereeId)
-  if (ref) out.push({ level: "error", text: `${refName(state, { ...match, refereeId })} ya arbitra otro partido a las ${time}.` })
-  const team = others.find((m) => [m.homeId, m.awayId].some((t) => t === match.homeId || t === match.awayId))
-  if (team) out.push({ level: "aviso", text: `Uno de los equipos ya juega ese día a las ${team.time}.` })
-  // Jugadores con equipos en otras ligas a la misma hora
-  const players = new Set([...state.teams[match.homeId]!.playerIds, ...state.teams[match.awayId]!.playerIds])
-  for (const m of sameSlot.filter((x) => x.leagueId !== match.leagueId)) {
-    const shared = [...state.teams[m.homeId]!.playerIds, ...state.teams[m.awayId]!.playerIds].filter((p) => players.has(p))
-    if (shared.length) out.push({ level: "aviso", text: `${state.players[shared[0]!]?.name} juega a la misma hora en ${leagueOf(state, m.leagueId)?.name}.` })
-  }
-  return out
-}
-
-function RescheduleSheet({ match, league }: { match: MatchRec; league: LeagueRec }) {
-  const { state, dispatch } = useProto()
+function RescheduleSheet({ match, season }: { match: MatchDetail; season: Season }) {
+  const act = useAct()
   const [open, setOpen] = useState(false)
-  const [date, setDate] = useState(match.date)
-  const [time, setTime] = useState(match.time)
-  const [refereeId, setRefereeId] = useState(match.refereeId)
-  const venue = state.venues.find((v) => v.id === league.venueId)
-  const fields = (venue?.fields.map((f) => f.name) ?? league.fields).map((f) => ({ label: f, value: f }))
-  const refs = referees(state).map((u) => ({ label: u.name, value: u.id }))
-  const [field, setField] = useState(match.field)
-  const conflicts = scheduleConflicts(state, match, date, time, field, refereeId)
-  const blocking = conflicts.some((c) => c.level === "error")
+  const venues = useApi<Venue[]>(["venues"], open ? "/venues" : null)
+  const refs = useApi<Page<UserRow>>(["users", "arbitro"], open ? "/users?role=arbitro" : null)
+  const [date, setDate] = useState(match.date ?? "")
+  const [time, setTime] = useState(match.time ?? "")
+  const [fieldId, setFieldId] = useState("")
+  const [refereeId, setRefereeId] = useState(match.referees.find((r) => r.role === "central")?.userId ?? "")
+  const [reason, setReason] = useState("")
+  const [warnings, setWarnings] = useState<string[]>([])
+  const published = season.status !== "calendario_borrador"
+  const fields = (venues.data ?? []).flatMap((v) => v.fields.filter((f) => f.active && f.modalities.includes(season.league.modality)).map((f) => ({ value: f.id, label: `${f.name} · ${v.name}` })))
+  const refOptions = [{ value: "", label: "Sin árbitro" }, ...(refs.data?.items ?? []).filter((u) => u.active).map((u) => ({ value: u.id, label: u.name }))]
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger render={<Button variant="outline" />}>
-        <CalendarClockIcon /> Reprogramar o asignar árbitro
+        <CalendarClockIcon /> {match.date ? "Reprogramar o asignar árbitro" : "Programar"}
       </SheetTrigger>
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
-          <SheetTitle>Editar partido</SheetTitle>
-          <SheetDescription>Los equipos, el árbitro y los jugadores reciben un aviso con el cambio.</SheetDescription>
+          <SheetTitle>Fecha, cancha y árbitro</SheetTitle>
+          <SheetDescription>{published ? "Los equipos, el árbitro y los jugadores reciben un aviso con el cambio." : "El calendario está en borrador: nadie recibe aviso todavía."}</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4">
           <div className="grid grid-cols-2 gap-3">
@@ -120,9 +95,9 @@ function RescheduleSheet({ match, league }: { match: MatchRec; league: LeagueRec
           </div>
           <div className="space-y-1.5">
             <Label>Cancha</Label>
-            <Select items={fields} value={field} onValueChange={(v) => v && setField(v)}>
+            <Select items={fields} value={fieldId} onValueChange={(v) => v && setFieldId(v)}>
               <SelectTrigger className="w-full">
-                <SelectValue />
+                <SelectValue placeholder={match.field ?? "Elige una cancha"} />
               </SelectTrigger>
               <SelectContent>
                 {fields.map((f) => (
@@ -135,43 +110,43 @@ function RescheduleSheet({ match, league }: { match: MatchRec; league: LeagueRec
           </div>
           <div className="space-y-1.5">
             <Label>Árbitro</Label>
-            <Select items={refs} value={refereeId} onValueChange={(v) => v && setRefereeId(v)}>
+            <Select items={refOptions} value={refereeId} onValueChange={(v) => setRefereeId(v ?? "")}>
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {refs.map((f) => (
-                  <SelectItem key={f.value} value={f.value}>
-                    {f.label}
+                {refOptions.map((r) => (
+                  <SelectItem key={r.value || "none"} value={r.value}>
+                    {r.label}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-          {conflicts.length > 0 ? (
-            <ul className="space-y-2">
-              {conflicts.map((c) => (
-                <li key={c.text} className={cn("flex gap-2 rounded-lg p-2.5 text-sm", c.level === "error" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-800 dark:text-amber-300")}>
-                  <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" /> {c.text}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-              <CheckCircle2Icon className="size-4" /> Sin conflictos de cancha, árbitro ni equipos.
-            </p>
+          {published && (
+            <div className="space-y-1.5">
+              <Label htmlFor="r-reason">Motivo</Label>
+              <Input id="r-reason" placeholder="Ej. Lluvia" value={reason} onChange={(e) => setReason(e.target.value)} />
+            </div>
           )}
+          {warnings.map((w) => (
+            <p key={w} className="rounded-lg bg-amber-500/10 p-2.5 text-sm text-amber-800 dark:text-amber-300">
+              {w}
+            </p>
+          ))}
         </div>
         <SheetFooter>
           <Button
-            disabled={blocking}
-            onClick={() => {
-              dispatch({ type: "reschedule", matchId: match.id, date, time, field, refereeId, at: stamp(), who: whoName(state) })
-              setOpen(false)
-              toast.success("Cambios guardados. Avisamos a los equipos y al árbitro.")
+            disabled={!date || !time || !fieldId || (published && reason.trim().length < 3)}
+            onClick={async () => {
+              const r = await act(() => api<{ warnings: string[] }>(`/matches/${match.id}/schedule`, { method: "PATCH", body: { date, time, fieldId, refereeId: refereeId || null, ...(published ? { reason } : {}) } }), { success: "Partido programado", invalidate: [["match"], ["rounds"], ["matches"], ["bracket"]] })
+              if (r) {
+                setWarnings(r.warnings)
+                if (!r.warnings.length) setOpen(false)
+              }
             }}
           >
-            Guardar cambios
+            Guardar
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -179,18 +154,27 @@ function RescheduleSheet({ match, league }: { match: MatchRec; league: LeagueRec
   )
 }
 
-/** Corrección de un resultado ya validado (solo admin, con motivo y bitácora). */
-function CorrectSheet({ match }: { match: MatchRec }) {
-  const { state, dispatch } = useProto()
+// ---------------------------------------------------------------- corregir resultado (admin)
+
+function CorrectSheet({ match }: { match: MatchDetail }) {
+  const act = useAct()
   const [open, setOpen] = useState(false)
-  const [events, setEvents] = useState<EventRec[]>(match.events)
+  const [events, setEvents] = useState(match.events)
   const [reason, setReason] = useState("")
-  const [side, setSide] = useState<"local" | "visita">("local")
+  const [team, setTeam] = useState(match.homeId)
   const [playerId, setPlayerId] = useState("")
-  const team = state.teams[side === "local" ? match.homeId : match.awayId]!
-  const options = team.playerIds.map((pid) => ({ value: pid, label: `${state.players[pid]?.number} ${state.players[pid]?.name}` }))
-  const score = scoreFromEvents(events)
-  const label: Record<string, string> = { gol: "Gol", penal: "Penal", autogol: "Autogol", amarilla: "Amarilla", roja: "Roja", cambio: "Cambio" }
+  const roster = useApi<{ playerId: string; name: string; number: number }[]>(["roster", team], open ? `/season-teams/${team}/roster` : null)
+  const options = (roster.data ?? []).map((p) => ({ value: p.playerId, label: `${p.number} ${p.name}` }))
+  const score = events.reduce(
+    (s, e) => {
+      const home = e.seasonTeamId === match.homeId
+      if (e.type === "gol" || e.type === "penal") return home ? { ...s, h: s.h + 1 } : { ...s, a: s.a + 1 }
+      if (e.type === "autogol") return home ? { ...s, a: s.a + 1 } : { ...s, h: s.h + 1 }
+      return s
+    },
+    { h: 0, a: 0 },
+  )
+  const label: Record<string, string> = { gol: "Gol", penal: "Penal", autogol: "Autogol", amarilla: "Amarilla", roja: "Roja", azul: "Azul", cambio: "Cambio", mvp: "MVP" }
 
   return (
     <Sheet
@@ -206,11 +190,11 @@ function CorrectSheet({ match }: { match: MatchRec }) {
       <SheetContent className="overflow-y-auto">
         <SheetHeader>
           <SheetTitle>Corregir resultado</SheetTitle>
-          <SheetDescription>Queda en la bitácora con el motivo. La tabla y el goleo se recalculan.</SheetDescription>
+          <SheetDescription>Queda en la bitácora con el motivo. Tabla, goleo y suspensiones se recalculan.</SheetDescription>
         </SheetHeader>
         <div className="space-y-4 px-4">
           <p className="font-display text-center text-5xl font-black tabular-nums">
-            {score.home}-{score.away}
+            {score.h}-{score.a}
           </p>
           <ul className="divide-y rounded-xl border text-sm">
             {events.length === 0 && <li className="p-3 text-muted-foreground">Sin eventos.</li>}
@@ -218,7 +202,7 @@ function CorrectSheet({ match }: { match: MatchRec }) {
               <li key={e.id} className="flex items-center gap-2 px-3 py-2">
                 <span className="w-16 text-xs text-muted-foreground">{label[e.type]}</span>
                 <span className="flex-1 truncate">
-                  {state.players[e.playerId]?.name} <span className="text-muted-foreground">({e.side === "local" ? state.teams[match.homeId]?.short : state.teams[match.awayId]?.short})</span>
+                  {e.player} <span className="text-muted-foreground">({e.seasonTeamId === match.homeId ? match.home.name : match.away.name})</span>
                 </span>
                 <Button variant="ghost" size="icon-sm" aria-label="Quitar evento" onClick={() => setEvents(events.filter((x) => x.id !== e.id))}>
                   <Trash2Icon />
@@ -229,9 +213,17 @@ function CorrectSheet({ match }: { match: MatchRec }) {
           <div className="space-y-2 rounded-xl bg-muted/50 p-3">
             <p className="text-sm font-medium">Agregar gol</p>
             <div className="grid grid-cols-2 gap-1">
-              {(["local", "visita"] as const).map((s) => (
-                <Button key={s} size="sm" variant={side === s ? "default" : "outline"} onClick={() => (setSide(s), setPlayerId(""))}>
-                  {state.teams[s === "local" ? match.homeId : match.awayId]?.name}
+              {[match.home, match.away].map((t) => (
+                <Button
+                  key={t.id}
+                  size="sm"
+                  variant={team === t.id ? "default" : "outline"}
+                  onClick={() => {
+                    setTeam(t.id)
+                    setPlayerId("")
+                  }}
+                >
+                  {t.name}
                 </Button>
               ))}
             </div>
@@ -247,7 +239,7 @@ function CorrectSheet({ match }: { match: MatchRec }) {
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" className="w-full" disabled={!playerId} onClick={() => setEvents([...events, { id: uid("e"), minute: 0, type: "gol", side, playerId }])}>
+            <Button size="sm" variant="outline" className="w-full" disabled={!playerId} onClick={() => setEvents([...events, { id: crypto.randomUUID(), type: "gol", minute: null, seasonTeamId: team, playerId, player: options.find((o) => o.value === playerId)?.label ?? "", relatedPlayerId: null, syncId: null }])}>
               <PlusIcon /> Agregar gol
             </Button>
           </div>
@@ -259,11 +251,10 @@ function CorrectSheet({ match }: { match: MatchRec }) {
         <SheetFooter>
           <Button
             disabled={reason.trim().length < 5}
-            onClick={() => {
-              dispatch({ type: "correctMatch", matchId: match.id, events, reason: reason.trim(), at: stamp(), who: whoName(state) })
-              setOpen(false)
-              setReason("")
-              toast.success("Resultado corregido. Tabla y goleo recalculados.")
+            onClick={async () => {
+              const body = { reason, events: events.filter((e) => e.playerId).map((e) => ({ type: e.type, seasonTeamId: e.seasonTeamId, playerId: e.playerId!, ...(e.relatedPlayerId ? { relatedPlayerId: e.relatedPlayerId } : {}), syncId: crypto.randomUUID() })) }
+              const ok = await act(() => api(`/matches/${match.id}/result`, { method: "PUT", body }), { success: "Resultado corregido", invalidate: [["match"], ["standings"], ["stats"], ["rounds"]] })
+              if (ok) setOpen(false)
             }}
           >
             Guardar corrección
@@ -273,6 +264,46 @@ function CorrectSheet({ match }: { match: MatchRec }) {
     </Sheet>
   )
 }
+
+function SuspendSheet({ match }: { match: MatchDetail }) {
+  const act = useAct()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState("")
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger render={<Button variant="outline" />}>
+        <BanIcon /> Suspender
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>Suspender o cancelar</SheetTitle>
+          <SheetDescription>Un partido suspendido se reprograma después. Avisamos a los equipos.</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-1.5 px-4">
+          <Label htmlFor="s-reason">Motivo</Label>
+          <Input id="s-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej. Lluvia, cancha inundada" />
+        </div>
+        <SheetFooter>
+          {(["suspendido", "cancelado"] as const).map((st) => (
+            <Button
+              key={st}
+              variant={st === "cancelado" ? "destructive" : "default"}
+              disabled={reason.trim().length < 3}
+              onClick={async () => {
+                const ok = await act(() => api(`/matches/${match.id}/status`, { body: { status: st, reason } }), { success: st === "suspendido" ? "Partido suspendido" : "Partido cancelado", invalidate: [["match"], ["rounds"]] })
+                if (ok) setOpen(false)
+              }}
+            >
+              {st === "suspendido" ? "Suspender" : "Cancelar partido"}
+            </Button>
+          ))}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+// ---------------------------------------------------------------- pantalla
 
 const tabs = [
   { id: "eventos", label: "Eventos" },
@@ -284,100 +315,89 @@ export function MatchScreen() {
   const { id } = useParams<{ id: string }>()
   const search = useSearchParams()
   const router = useRouter()
-  const { state, dispatch } = useProto()
+  const { role } = useSession()
   const now = useNow(1000)
-  const match = state.matches.find((m) => m.id === id)
-  if (!match) return <NotFound what="este partido" href="/inicio" label="Ir al inicio" />
-  const league = leagueOf(state, match.leagueId)!
+  const q = useApi<MatchDetail>(["match", id], `/matches/${id}`, { refetchInterval: 15_000 })
+  const season = useApi<Season>(["season", q.data?.seasonId], q.data ? `/seasons/${q.data.seasonId}` : null)
   const tab = search.get("tab") ?? "eventos"
-  const { clock, period } = clockLabel(match, league, now)
-  const started = !["programado", "reprogramado"].includes(match.status)
-  const finished = match.status === "finalizado" || match.status === "validado"
-  const timeline = toTimeline(state, match)
-  const sides = reportSides(state, match)
-  const allowed = canReferee(state, match)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link href={`/ligas/${league.id}?tab=jornadas`} className="text-sm text-muted-foreground hover:text-foreground">
-          ← {league.name}, {match.phase === "regular" ? `jornada ${match.round}` : PHASE_NAMES[match.phase]}
-        </Link>
-        <div className="flex flex-wrap gap-2">
-          {state.role === "admin" && !finished && <RescheduleSheet match={match} league={league} />}
-          {state.role === "admin" && match.status === "validado" && <CorrectSheet match={match} />}
-          {allowed && match.status !== "validado" && (
-            <Button render={<Link href={`/partidos/${match.id}/arbitro`} />} nativeButton={false}>
-              <GavelIcon /> {started ? "Continuar registro" : "Registrar partido"}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <Scoreboard
-        home={state.teams[match.homeId]!}
-        away={state.teams[match.awayId]!}
-        homeGoals={match.homeGoals}
-        awayGoals={match.awayGoals}
-        status={match.status}
-        clock={started ? clock : match.time}
-        period={started ? period : formatDate(match.date, { weekday: "short", day: "numeric", month: "short" })}
-        league={`${league.name}, ${match.phase === "regular" ? `jornada ${match.round}` : PHASE_NAMES[match.phase]}`}
-        field={`${match.field}. Árbitro: ${refName(state, match)}`}
-      />
-
-      <UrlTabs tabs={tabs} active={tab} onChange={(t) => router.replace(`/partidos/${match.id}?tab=${t}`, { scroll: false })} />
-
-      {tab === "eventos" && (
-        <div className="mx-auto max-w-2xl rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
-          {timeline.length ? (
-            <MatchTimeline events={timeline} />
-          ) : (
-            <p className="py-8 text-center text-sm text-muted-foreground">{started ? "Aún no hay goles ni tarjetas." : `El partido empieza ${formatDate(match.date).toLowerCase()} a las ${match.time}.`}</p>
-          )}
-        </div>
-      )}
-
-      {tab === "alineaciones" && (
-        <div className="grid gap-6 sm:grid-cols-2">
-          {(["home", "away"] as const).map((side) => {
-            const l = lineupFor(state, match, league, side)
-            return (
-              <div key={side} className="space-y-2">
-                <Link href={`/equipos/${l.team.id}`} className="font-display text-2xl font-extrabold hover:text-brand">
-                  {l.team.name}
-                </Link>
-                <p className="text-sm text-muted-foreground">
-                  {match.checkIn[side].length ? `${match.checkIn[side].length} presentes en el pase de lista` : "Alineación probable"}. {l.formation.split(" ")[1]}.
-                </p>
-                <LineupPitch formation={l.formation} players={l.players} className="max-w-sm" />
+    <Query q={q} notFound={<NotFound what="este partido" href="/inicio" label="Ir al inicio" />}>
+      {(m) => {
+        const s = season.data
+        if (!s) return null
+        const t = (tid: string) => {
+          const x = s.teams.find((y) => y.id === tid)!
+          return { id: x.id, name: x.name, short: x.short, primary: x.primaryColor, secondary: x.secondaryColor }
+        }
+        const started = !["programado", "reprogramado", "suspendido", "cancelado"].includes(m.status)
+        const { clock, period } = clockLabel(m.period, m.periodStartedAt, m.halfMinutes, now)
+        const where = m.phase === "regular" ? `jornada ${m.round}` : "liguilla"
+        const referee = m.referees.find((r) => r.role === "central")?.name ?? "Sin asignar"
+        const sides = reportSides(m, s)
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Link href={`/ligas/${s.leagueId}?tab=jornadas`} className="text-sm text-muted-foreground hover:text-foreground">
+                ← {s.league.name}, {where}
+              </Link>
+              <div className="flex flex-wrap gap-2">
+                {role === "admin" && ["programado", "reprogramado", "suspendido"].includes(m.status) && <RescheduleSheet match={m} season={s} />}
+                {role === "admin" && ["programado", "reprogramado", "en_vivo", "medio_tiempo"].includes(m.status) && <SuspendSheet match={m} />}
+                {role === "admin" && m.status === "validado" && <CorrectSheet match={m} />}
+                {m.canCapture && !m.signedAt && !["suspendido", "cancelado"].includes(m.status) && (
+                  <Button render={<Link href={`/partidos/${m.id}/arbitro`} />} nativeButton={false}>
+                    <GavelIcon /> {started ? "Continuar registro" : "Registrar partido"}
+                  </Button>
+                )}
               </div>
-            )
-          })}
-        </div>
-      )}
+            </div>
 
-      {tab === "cedula" &&
-        (finished ? (
-          <MatchReport
-            league={league.name}
-            round={`jornada ${match.round}`}
-            date={formatDate(match.date, { day: "numeric", month: "long" })}
-            field={match.field}
-            referee={refName(state, match)}
-            home={sides.home}
-            away={sides.away}
-            notes={match.notes}
-            signed={match.signed}
-            readOnly={!allowed}
-            onSign={() => {
-              dispatch({ type: "sign", matchId: match.id, notes: match.notes ?? "", at: stamp(), who: whoName(state) })
-              toast.success("Cédula firmada. La tabla ya se actualizó.", { action: { label: "Ver tabla", onClick: () => router.push(`/ligas/${league.id}?tab=tabla`) } })
-            }}
-          />
-        ) : (
-          <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">La cédula se genera cuando el árbitro termina el partido.</p>
-        ))}
-    </div>
+            <Scoreboard home={t(m.homeId)} away={t(m.awayId)} homeGoals={m.homeGoals} awayGoals={m.awayGoals} status={uiStatus(m.status)} clock={started ? clock : (m.time ?? "--:--")} period={started ? period : formatDate(m.date, { weekday: "short", day: "numeric", month: "short" })} league={`${s.league.name}, ${where}`} field={`${m.field ?? "Cancha por definir"}${m.venue ? `, ${m.venue}` : ""}. Árbitro: ${referee}`} />
+            {m.homePens !== null && (
+              <p className="text-center text-sm text-muted-foreground">
+                Penales {m.homePens}-{m.awayPens}
+              </p>
+            )}
+            {m.status === "forfeit" && <p className="text-center text-sm text-muted-foreground">No se presentó {m.forfeitBy === m.homeId ? m.home.name : m.away.name}.</p>}
+            {(m.status === "suspendido" || m.status === "cancelado") && m.notes && <p className="text-center text-sm text-muted-foreground">Motivo: {m.notes}</p>}
+
+            <UrlTabs tabs={tabs} active={tab} onChange={(x) => router.replace(`/partidos/${m.id}?tab=${x}`, { scroll: false })} />
+
+            {tab === "eventos" && (
+              <div className="mx-auto max-w-2xl rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
+                {m.events.length ? <MatchTimeline events={timelineOf(m)} /> : <p className="py-8 text-center text-sm text-muted-foreground">{started ? "Aún no hay goles ni tarjetas." : m.date ? `El partido es el ${formatDate(m.date).toLowerCase()} a las ${m.time}.` : "Fecha por definir."}</p>}
+              </div>
+            )}
+
+            {tab === "alineaciones" && (
+              <div className="grid gap-6 sm:grid-cols-2">
+                {[m.homeId, m.awayId].map((tid) => {
+                  const players = m.lineups.filter((l) => l.seasonTeamId === tid && (l.checkedIn || l.starter))
+                  const formation = players.find((p) => p.formation)?.formation ?? `${s.league.modality} 1-3-2-1`
+                  return (
+                    <div key={tid} className="space-y-2">
+                      <Link href={`/equipos/${s.teams.find((x) => x.id === tid)?.teamId}`} className="font-display text-2xl font-extrabold hover:text-brand">
+                        {t(tid).name}
+                      </Link>
+                      <p className="text-sm text-muted-foreground">{players.length ? `${players.filter((p) => p.checkedIn).length} presentes en el pase de lista` : "Sin alineación registrada"}</p>
+                      {players.length > 0 && <LineupPitch formation={formation} players={players.map((p) => ({ number: p.number, name: p.name.split(" ").slice(-1)[0] ?? p.name }))} className="max-w-sm" />}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {tab === "cedula" &&
+              (isClosed(m.status) || m.status === "finalizado" ? (
+                <MatchReport league={s.league.name} round={where} date={formatDate(m.date, { day: "numeric", month: "long" })} field={m.field ?? ""} referee={referee} home={sides.home} away={sides.away} notes={m.notes ?? undefined} signed={!!m.signedAt} readOnly />
+              ) : (
+                <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">La cédula se genera cuando el árbitro termina el partido.</p>
+              ))}
+            {isLive(m.status) && <p className="text-center text-xs text-muted-foreground">Se actualiza solo cada 15 segundos.</p>}
+          </div>
+        )
+      }}
+    </Query>
   )
 }

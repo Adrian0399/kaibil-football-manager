@@ -43,8 +43,13 @@ export const MatchStatusChange = z.object({ status: z.enum(["suspendido", "cance
 
 export const MatchQuery = z.object({
   date: isoDate.optional(),
+  /** Rango (incluye ambos extremos) para el calendario mensual */
+  from: isoDate.optional(),
+  to: isoDate.optional(),
   /** Solo los míos: árbitro asignado, equipos del DT o del jugador */
   mine: z.enum(["true", "false"]).optional(),
   seasonId: id.optional(),
+  /** Partidos de un equipo en una temporada (local o visita) */
+  seasonTeamId: id.optional(),
   status: z.string().optional(),
 })

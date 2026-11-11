@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/main.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "build": "node build.mjs",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "demo:seed": "tsx scripts/demo-seed.ts"
+    "demo:seed": "tsx --env-file-if-exists=.env scripts/demo-seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1166.0",
