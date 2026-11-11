@@ -1,0 +1,165 @@
+"use client"
+
+import { QueryClient, QueryClientProvider, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
+import { toast } from "sonner"
+import type { MatchStatus } from "@/components/sport/matches/match-status-badge"
+import { ApiError, api, errorMessage } from "./client"
+import type { ApiMatchStatus, Instance, NotificationRow, Page, Role, SessionUser } from "./types"
+
+// ---------------------------------------------------------------- proveedor
+
+export function ApiProvider({ children }: { children: ReactNode }) {
+  const [client] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 15_000,
+            refetchOnWindowFocus: true,
+            // No reintentar errores de permisos o datos: solo fallas de red o del servidor
+            retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
+          },
+        },
+      }),
+  )
+  return (
+    <QueryClientProvider client={client}>
+      <InstanceBrand />
+      {children}
+    </QueryClientProvider>
+  )
+}
+
+/** GET con caché. `null` como ruta = no consultar todavía. */
+export function useApi<T>(key: QueryKey, path: string | null, opts: { refetchInterval?: number; enabled?: boolean } = {}) {
+  return useQuery<T>({ queryKey: key, queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path && opts.enabled !== false, refetchInterval: opts.refetchInterval })
+}
+
+/**
+ * Ejecuta una acción, muestra el resultado y refresca lo que depende de ella.
+ * Devuelve el resultado o `undefined` si falló (el error ya se mostró).
+ */
+export function useAct() {
+  const qc = useQueryClient()
+  return useCallback(
+    async <T,>(fn: () => Promise<T>, opts: { success?: string; invalidate?: QueryKey[]; onFields?: (f: Record<string, string>) => void } = {}): Promise<T | undefined> => {
+      try {
+        const r = await fn()
+        if (opts.success) toast.success(opts.success)
+        await Promise.all((opts.invalidate ?? [[]]).map((k) => qc.invalidateQueries({ queryKey: k })))
+        return r
+      } catch (e) {
+        if (e instanceof ApiError && e.fields && opts.onFields) opts.onFields(e.fields)
+        toast.error(errorMessage(e))
+        return undefined
+      }
+    },
+    [qc],
+  )
+}
+
+// ---------------------------------------------------------------- instancia y sesión
+
+export function useInstance() {
+  return useApi<Instance>(["instance"], "/instance", { enabled: true })
+}
+
+export type Session = { user: SessionUser | null; role: Role | "publico"; loading: boolean; refresh: () => Promise<unknown> }
+const SessionContext = createContext<Session | null>(null)
+
+/** Sesión actual. Sin cuenta: rol "publico". */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const q = useQuery<SessionUser | null>({
+    queryKey: ["me"],
+    queryFn: async () => {
+      try {
+        return await api<SessionUser>("/auth/me")
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 401) {
+          // Intenta renovar con el refresh token antes de darse por vencido
+          const ok = await fetch("/api/auth/refresh", { method: "POST" }).then((r) => r.ok, () => false)
+          if (ok) return api<SessionUser>("/auth/me")
+          return null
+        }
+        throw e
+      }
+    },
+    staleTime: 60_000,
+  })
+  const value: Session = { user: q.data ?? null, role: q.data?.activeRole ?? "publico", loading: q.isLoading, refresh: q.refetch }
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+}
+
+export function useSession() {
+  const ctx = useContext(SessionContext)
+  if (!ctx) throw new Error("useSession requiere <SessionProvider>")
+  return ctx
+}
+
+export function useNotifications(enabled: boolean) {
+  return useApi<Page<NotificationRow> & { unread: number }>(["notifications"], enabled ? "/notifications" : null, { refetchInterval: 60_000 })
+}
+
+// ---------------------------------------------------------------- marca de la instancia
+
+const PRESETS: Record<string, string> = { "#d7182a": "rojo", "#0c8a3e": "verde", "#1d4ed8": "azul", "#4b5563": "gris", "#f5c400": "amarillo" }
+
+function mix(hex: string, target: number, amount: number) {
+  const n = parseInt(hex.slice(1), 16)
+  const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (target - v) * amount))
+  return `#${c.map((v) => v.toString(16).padStart(2, "0")).join("")}`
+}
+
+/** Aplica el color del dueño: un tema predefinido si coincide, si no, variables calculadas. */
+function InstanceBrand() {
+  const { data } = useInstance()
+  const color = data?.setupDone ? data.color.toLowerCase() : undefined
+  useEffect(() => {
+    if (!color) return
+    const root = document.documentElement
+    const preset = PRESETS[color]
+    if (preset) {
+      root.setAttribute("data-brand", preset)
+      for (const v of ["--brand", "--brand-deep", "--brand-contrast", "--brand-soft"]) root.style.removeProperty(v)
+      return
+    }
+    const n = parseInt(color.slice(1), 16)
+    const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
+    root.style.setProperty("--brand", color)
+    root.style.setProperty("--brand-deep", mix(color, 0, 0.6))
+    root.style.setProperty("--brand-contrast", lum > 0.6 ? "#111111" : "#ffffff")
+    root.style.setProperty("--brand-soft", `${color}26`)
+  }, [color])
+  return null
+}
+
+// ---------------------------------------------------------------- utilidades de presentación
+
+/** Estados de la API → estados del componente de la UI. */
+export function uiStatus(s: ApiMatchStatus): MatchStatus {
+  const map: Record<ApiMatchStatus, MatchStatus> = {
+    programado: "programado",
+    reprogramado: "reprogramado",
+    en_vivo: "en-vivo",
+    medio_tiempo: "medio-tiempo",
+    finalizado: "finalizado",
+    validado: "validado",
+    suspendido: "suspendido",
+    cancelado: "cancelado",
+    forfeit: "forfeit",
+  }
+  return map[s]
+}
+
+/** Equipo de la API → forma que usan los componentes de la UI (Crest, TeamBadge…). */
+export const toTeam = (t: { id: string; name: string; short: string; primaryColor: string; secondaryColor: string }) => ({ id: t.id, name: t.name, short: t.short, primary: t.primaryColor, secondary: t.secondaryColor })
+
+export const isLive = (s: ApiMatchStatus) => s === "en_vivo" || s === "medio_tiempo"
+export const isClosed = (s: ApiMatchStatus) => s === "validado" || s === "forfeit"
+
+const mxnFormat = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 0 })
+/** Centavos → "$1,800" */
+export const money = (cents: number) => mxnFormat.format(cents / 100)
+
+export const ROLE_LABELS: Record<Role, string> = { admin: "Administrador", arbitro: "Árbitro", asistente: "Capturista", dt: "Director técnico", delegado: "Delegado", jugador: "Jugador", soporte: "Soporte" }

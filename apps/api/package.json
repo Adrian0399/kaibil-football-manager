@@ -8,7 +8,8 @@
     "build": "node build.mjs",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "demo:seed": "tsx scripts/demo-seed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1166.0",
