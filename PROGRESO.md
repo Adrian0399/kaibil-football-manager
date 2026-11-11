@@ -118,8 +118,9 @@ Decisión: archivos en volumen local por defecto (MinIO dejó de publicar imáge
 
 **Módulo 4 listo: equipos, cuerpo técnico, planteles, validación, transferencias y fichas.** 78 pruebas de la API.
 
+**Módulo 5 listo: partidos y cédula (pase de lista con elegibles, en vivo, captura rápida, penales, firma con suspensiones y cargos, corrección, no presentación).** 93 pruebas de la API.
+
 Siguientes módulos (backend), en orden:
-5. Partidos y cédula (eventos con `sync_id`, captura rápida, forfeit).
 6. Tabla, liguilla, disciplina y pagos.
 
 **Conexión del front:** se hace de una vez cuando los módulos 2 a 6 estén listos. En la demo, ligas, equipos, partidos y pagos

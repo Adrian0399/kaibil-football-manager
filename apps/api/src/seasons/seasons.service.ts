@@ -13,7 +13,8 @@ import { NotificationsService } from "../notifications/notifications.service"
 
 type Schedule = z.infer<typeof SeasonSchedule>
 const OPEN_FOR_ENROLLMENT = ["inscripciones", "calendario_borrador"] as const
-const MOVABLE = ["programado", "reprogramado"] as const
+/** Un partido suspendido (lluvia, cancha) se reprograma igual que uno sin jugar */
+const MOVABLE = ["programado", "reprogramado", "suspendido"] as const
 const ACTIVE = ["calendario_borrador", "en_curso", "liguilla"] as const
 
 /** Fecha y hora local de la instancia → timestamptz (lo convierte PostgreSQL con la zona de la instancia). */

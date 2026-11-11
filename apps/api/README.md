@@ -103,5 +103,23 @@ o `STORAGE_DRIVER=s3` para Cloudflare R2, Backblaze B2 o AWS S3 (`S3_BUCKET`, `S
 Reglas: un jugador por equipo y temporada con mensaje “X ya está inscrito en Y en esta liga”; máximo de jugadores;
 plazo de altas y bajas (los pendientes se pueden quitar siempre); edad de la categoría al validar y al dar de alta.
 
+## Endpoints (módulo 5: partidos y cédula)
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /matches?date&mine&seasonId&status` | Público (`mine` con sesión) | Agenda: del día, del árbitro, del DT o del jugador |
+| `GET /matches/:id` | Público | Marcador, eventos, alineaciones, árbitros; al capturista además los elegibles |
+| `PUT /matches/:id/lineup` | Admin o DT del equipo | Titulares y formación antes del partido |
+| `POST /matches/:id/checkin` | Árbitro asignado, capturista o admin | Pase de lista; rechaza suspendidos, pendientes y sin asistencia mínima en liguilla |
+| `POST /matches/:id/start`, `/halftime`, `/finish` | Captura | Reloj; no inicia sin el mínimo de presentes |
+| `POST /matches/:id/events`, `DELETE /matches/:id/events/:eventId` | Captura | Evento en vivo (idempotente por `syncId`); deshacer anula sin borrar |
+| `POST /matches/:id/quick-result` | Captura | Captura rápida al final |
+| `POST /matches/:id/penalties` | Captura | Tanda tras empate (si la liga la usa) |
+| `POST /matches/:id/sign` | Captura | Firma: cumplen los suspendidos, suspensiones nuevas, cargos y avisos |
+| `POST /matches/:id/forfeit` | Captura | No presentación: marcador de reglamento, resta y conteo |
+| `PUT /matches/:id/result` | Admin | Corrección con motivo: recalcula marcador y suspensiones; cancela multas que ya no aplican |
+| `POST /matches/:id/status` | Admin | Suspender o cancelar (un suspendido se reprograma) |
+
 Pendiente para fases siguientes: envío real por WhatsApp/correo (hoy `DevMessenger` escribe los códigos en el log)
-y limpieza de imágenes subidas que nunca se usaron.
+limpieza de imágenes subidas que nunca se usaron, y tiempo real (Socket.IO) para marcador y tabla en vivo.
+Límite conocido: al corregir un resultado se recalculan las suspensiones de ese partido, no la acumulación de amarillas de partidos posteriores.
