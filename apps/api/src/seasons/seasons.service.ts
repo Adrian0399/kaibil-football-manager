@@ -188,6 +188,13 @@ export class SeasonsService {
 
   // ---------------------------------------------------------------- inscripción
 
+  /** Cargo de inscripción (ROADMAP 4.14) si el módulo de pagos está activo. Vence al iniciar la temporada. */
+  private async inscriptionCharge(tx: Tx, seasonTeamId: string, season: { name: string; startDate: string }) {
+    const [inst] = await tx.select({ modules: s.instanceConfig.modules, fees: s.instanceConfig.fees }).from(s.instanceConfig)
+    if (!inst?.modules.pagos || inst.fees.inscripcion <= 0) return
+    await tx.insert(s.payments).values({ seasonTeamId, concept: "inscripcion", description: `Inscripción ${season.name}`, amount: inst.fees.inscripcion, dueDate: season.startDate })
+  }
+
   /** ROADMAP 5.6: sin pasar los cupos; los que no caben quedan en lista de espera. */
   async enroll(actor: AuthContext, seasonId: string, input: z.infer<typeof Enroll>) {
     return this.db.transaction(async (tx) => {
@@ -209,6 +216,7 @@ export class SeasonsService {
         .insert(s.seasonTeams)
         .values({ seasonId, teamId, status })
         .returning()
+      if (status === "inscrito") await this.inscriptionCharge(tx, st!.id, season)
       if (season.status === "calendario_borrador" && status === "inscrito") await this.dropDraft(tx, seasonId)
       await this.audit.log(tx, { userId: actor.userId, entity: "season", entityId: seasonId, action: "inscribio_equipo", after: { teamId, status } })
       return st!
@@ -222,11 +230,17 @@ export class SeasonsService {
       if (!(OPEN_FOR_ENROLLMENT as readonly string[]).includes(season.status)) throw conflict("calendario_publicado", "Con el calendario publicado, la baja se registra como no presentación en sus partidos")
       // El borrador tiene partidos de este equipo: se descarta antes de borrar la inscripción
       if (season.status === "calendario_borrador") await this.dropDraft(tx, seasonId)
-      const [st] = await tx
-        .delete(s.seasonTeams)
-        .where(and(eq(s.seasonTeams.id, seasonTeamId), eq(s.seasonTeams.seasonId, seasonId)))
-        .returning()
+      const [current] = await tx.select().from(s.seasonTeams).where(and(eq(s.seasonTeams.id, seasonTeamId), eq(s.seasonTeams.seasonId, seasonId)))
+      if (!current) throw notFound("esa inscripción")
+      // Lo no pagado se cancela; si ya pagó algo, la inscripción se conserva como baja (el reembolso es manual)
+      await tx.delete(s.payments).where(and(eq(s.payments.seasonTeamId, seasonTeamId), ne(s.payments.status, "pagado")))
+      const paid = await tx.$count(s.payments, eq(s.payments.seasonTeamId, seasonTeamId))
+      await tx.delete(s.rosters).where(eq(s.rosters.seasonTeamId, seasonTeamId))
+      const [st] = paid
+        ? await tx.update(s.seasonTeams).set({ status: "baja" }).where(eq(s.seasonTeams.id, seasonTeamId)).returning()
+        : await tx.delete(s.seasonTeams).where(eq(s.seasonTeams.id, seasonTeamId)).returning()
       if (!st) throw notFound("esa inscripción")
+      st.status = current.status
       let promoted: string | undefined
       if (st.status === "inscrito") {
         const [next] = await tx
@@ -237,6 +251,7 @@ export class SeasonsService {
           .limit(1)
         if (next) {
           await tx.update(s.seasonTeams).set({ status: "inscrito" }).where(eq(s.seasonTeams.id, next.id))
+          await this.inscriptionCharge(tx, next.id, season)
           promoted = next.id
         }
       }

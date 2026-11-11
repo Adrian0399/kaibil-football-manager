@@ -105,26 +105,31 @@ Diferencias con el borrador del ROADMAP §6 que salieron de la demo:
 
 **Interpretación a confirmar:** "mínimo de asistencias para liguilla" = partidos asistidos (pase de lista), no pases de gol. Ambos existen y son configurables.
 
-## API (rama `feat/base-tecnica`)
+## API (rama `feat/base-tecnica`) — backend del MVP completo
 
-**Módulo 1 listo: autenticación, instancia, usuarios, invitaciones, bitácora y avisos.** Ver `apps/api/README.md`.
-- 35 pruebas de punta a punta contra PostgreSQL real (seguridad de sesión, bloqueo, códigos, CSRF, roles, invitaciones de staff, DT y jugador con cupo y dorsal).
-- Build de producción (`dist/main.js` + migraciones) verificado arrancando sobre una base nueva.
+Ver `apps/api/README.md` (endpoints, seguridad, convenciones). 104 pruebas de punta a punta contra PostgreSQL real; 190 en el monorepo.
 
-**Módulo 2 listo: sedes, canchas, archivos, galerías, bloqueos y ocupación.** 49 pruebas de la API en total.
-Decisión: archivos en volumen local por defecto (MinIO dejó de publicar imágenes comunitarias); S3 compatible opcional.
+| Módulo | Contenido |
+|---|---|
+| 1 | Autenticación (contraseña, código por WhatsApp, recuperación), primer arranque, configuración, usuarios y roles, invitaciones, bitácora, avisos |
+| 2 | Sedes, canchas, imágenes (procesadas, sin metadatos), galerías, bloqueos, ocupación |
+| 3 | Ligas, temporadas, inscripción con lista de espera, calendario (borrador → publicación), mover partidos con conflictos |
+| 4 | Equipos, cuerpo técnico, planteles, validación (foto, edad), transferencias, fichas |
+| 5 | Partidos: pase de lista con elegibles, en vivo, captura rápida, penales, firma con suspensiones y cargos, corrección, no presentación |
+| 6 | Tabla, estadísticas, liguilla (único o mejor de 3; penales, shootouts o tabla; tercer lugar), cierre con descenso, sanciones manuales, ajustes, pagos |
 
-**Módulo 3 listo: ligas, temporadas, inscripción con lista de espera, calendario (borrador → publicación) y movimiento de partidos con conflictos.** 66 pruebas de la API.
+Decisiones tomadas en el camino:
+- Archivos en volumen local por defecto (MinIO dejó de publicar imágenes comunitarias); S3 compatible opcional.
+- Inyección explícita con `@Inject` para que la API corra igual con tsx, esbuild y vitest.
+- "Vencido" se calcula al leer (pendiente con fecha pasada): no hace falta una tarea programada.
 
-**Módulo 4 listo: equipos, cuerpo técnico, planteles, validación, transferencias y fichas.** 78 pruebas de la API.
+## Siguiente: conectar el front a la API
 
-**Módulo 5 listo: partidos y cédula (pase de lista con elegibles, en vivo, captura rápida, penales, firma con suspensiones y cargos, corrección, no presentación).** 93 pruebas de la API.
-
-Siguientes módulos (backend), en orden:
-6. Tabla, liguilla, disciplina y pagos.
-
-**Conexión del front:** se hace de una vez cuando los módulos 2 a 6 estén listos. En la demo, ligas, equipos, partidos y pagos
-dependen de las mismas cuentas (DT, árbitro, jugador); conectar solo el login mezclaría usuarios reales con datos de la demo.
+1. Cliente de la API en `apps/web` (tipos de `@kaibil/contracts`, manejo de errores `{ error: { code, message, fields } }`, refresh automático).
+2. Reemplazar `lib/proto` pantalla por pantalla: acceso → admin → sedes → ligas/calendario → equipos → partido/árbitro → tabla/liguilla → pagos.
+3. Tiempo real (Socket.IO) para marcador y tabla en vivo.
+4. Pruebas end-to-end con Playwright sobre la app completa.
+5. Docker Compose de una instancia (web, api, PostgreSQL, Caddy) y despliegue de prueba.
 
 ## Pendiente
 

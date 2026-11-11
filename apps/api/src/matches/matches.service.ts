@@ -10,6 +10,7 @@ import type { Executor, Tx } from "../common/db"
 import { DB } from "../common/tokens"
 import { AuditService } from "../audit/audit.service"
 import { NotificationsService } from "../notifications/notifications.service"
+import { syncRosterStatus } from "../competition/roster-status"
 
 type EventIn = z.infer<typeof MatchEventInput>
 const LIVE = ["en_vivo", "medio_tiempo"] as const
@@ -445,7 +446,7 @@ export class MatchesService {
       .from(s.sanctions)
       .where(and(eq(s.sanctions.seasonId, seasonId), inArray(s.sanctions.seasonTeamId, teams), gt(s.sanctions.remaining, 0), isNull(s.sanctions.liftedAt), or(isNull(s.sanctions.originMatchId), ne(s.sanctions.originMatchId, matchId))))
     for (const x of active) await tx.update(s.sanctions).set({ remaining: x.remaining - 1 }).where(eq(s.sanctions.id, x.id))
-    await this.syncRosterStatus(
+    await syncRosterStatus(
       tx,
       seasonId,
       active.map((x) => x.playerId).filter(Boolean) as string[],
@@ -482,21 +483,12 @@ export class MatchesService {
           .values(sus.map((x) => ({ seasonId: match.seasonId, playerId: x.playerId, seasonTeamId: x.teamId, kind: x.reason, games: x.games, remaining: x.games, reason: reasons[x.reason], originMatchId: match.id, createdBy: actor.userId })))
           .returning()
       : []
-    await this.syncRosterStatus(
+    await syncRosterStatus(
       tx,
       match.seasonId,
       created.map((x) => x.playerId!),
     )
     return created as (typeof created[number] & { playerId: string })[]
-  }
-
-  /** El estado del plantel refleja las sanciones activas (se recalcula, no se acumula). */
-  private async syncRosterStatus(tx: Tx, seasonId: string, playerIds: string[]) {
-    for (const pid of new Set(playerIds)) {
-      const active = await tx.$count(s.sanctions, and(eq(s.sanctions.seasonId, seasonId), eq(s.sanctions.playerId, pid), gt(s.sanctions.remaining, 0), isNull(s.sanctions.liftedAt)))
-      if (active) await tx.update(s.rosters).set({ status: "suspendido" }).where(and(eq(s.rosters.playerId, pid), eq(s.rosters.seasonId, seasonId), isNull(s.rosters.leftAt), ne(s.rosters.status, "pendiente")))
-      else await tx.update(s.rosters).set({ status: "activo" }).where(and(eq(s.rosters.playerId, pid), eq(s.rosters.seasonId, seasonId), isNull(s.rosters.leftAt), eq(s.rosters.status, "suspendido")))
-    }
   }
 
   /** Cargos automáticos (si el módulo de pagos está activo): arbitraje de ambos y multas por tarjeta. */
@@ -544,7 +536,7 @@ export class MatchesService {
           .where(and(inArray(s.payments.sanctionId, old.map((o) => o.id)), eq(s.payments.status, "pendiente")))
         await tx.delete(s.sanctions).where(eq(s.sanctions.originMatchId, matchId))
       }
-      await this.syncRosterStatus(
+      await syncRosterStatus(
         tx,
         ctx.match.seasonId,
         old.map((o) => o.playerId!).filter(Boolean),

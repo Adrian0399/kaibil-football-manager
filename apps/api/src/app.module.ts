@@ -18,6 +18,9 @@ import { SeasonsService } from "./seasons/seasons.service"
 import { TeamsController, TeamsService } from "./teams/teams.controller"
 import { MatchesController } from "./matches/matches.controller"
 import { MatchesService } from "./matches/matches.service"
+import { CompetitionController } from "./competition/competition.controller"
+import { CompetitionService } from "./competition/competition.service"
+import { PaymentsService } from "./payments/payments.service"
 import type { Env } from "./env"
 import { HealthController } from "./health.controller"
 import { InstanceController, InstanceService } from "./instance/instance.controller"
@@ -31,7 +34,7 @@ export class AppModule {
   static create(deps: { env: Env; db: Database; messenger: Messenger; storage: Storage }): DynamicModule {
     return {
       module: AppModule,
-      controllers: [HealthController, AuthController, InstanceController, UsersController, InvitesController, AuditController, NotificationsController, FilesController, VenuesController, LeaguesController, SeasonsController, TeamsController, MatchesController],
+      controllers: [HealthController, AuthController, InstanceController, UsersController, InvitesController, AuditController, NotificationsController, FilesController, VenuesController, LeaguesController, SeasonsController, TeamsController, MatchesController, CompetitionController],
       providers: [
         { provide: ENV, useValue: deps.env },
         { provide: DB, useValue: deps.db },
@@ -43,6 +46,8 @@ export class AppModule {
         SeasonsService,
         TeamsService,
         MatchesService,
+        CompetitionService,
+        PaymentsService,
         AuditService,
         NotificationsService,
         AuthService,

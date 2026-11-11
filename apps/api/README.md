@@ -120,6 +120,26 @@ plazo de altas y bajas (los pendientes se pueden quitar siempre); edad de la cat
 | `PUT /matches/:id/result` | Admin | Corrección con motivo: recalcula marcador y suspensiones; cancela multas que ya no aplican |
 | `POST /matches/:id/status` | Admin | Suspender o cancelar (un suspendido se reprograma) |
 
+## Endpoints (módulo 6: tabla, liguilla, disciplina y pagos)
+
+| Método y ruta | Quién | Qué hace |
+|---|---|---|
+| `GET /seasons/:id/standings?round&live` | Público | Tabla con desempates configurables, ajustes, descansos, fair play y zonas |
+| `GET /seasons/:id/stats` | Público | Goleo, asistencias, tarjetas, jugador del partido, fair play |
+| `POST /seasons/:id/playoffs` | Admin | Liguilla con la fase regular cerrada (1vN, 2vN-1…) |
+| `GET /seasons/:id/playoffs` | Público | Cuadro con series y su estado |
+| `POST /seasons/:id/playoffs/advance` | Admin | Siguiente juego (mejor de 3), siguiente ronda, tercer lugar o campeón |
+| `POST /seasons/:id/close` | Admin | Cierra: campeón (por liguilla o tabla), descensos y liga destino |
+| `GET /leagues/:id/champions` | Público | Salón de la fama |
+| `GET /seasons/:id/sanctions`, `POST /sanctions`, `POST /sanctions/:id/lift` | Admin (DT consulta) | Sanciones manuales y levantarlas |
+| `GET|POST /seasons/:id/adjustments`, `DELETE /adjustments/:id` | Público consulta, admin modifica | Ajustes de puntos con motivo |
+| `GET /payments`, `GET /seasons/:id/payments/summary` | Admin | Cargos y resumen (vencido = pendiente con fecha pasada) |
+| `GET /season-teams/:id/account` | Admin o cuerpo técnico | Estado de cuenta |
+| `POST /payments`, `/payments/:id/pay`, `/payments/:id/cancel` | Admin | Cargo manual, registro de pago, cancelación |
+
+Cargos automáticos (con el módulo de pagos activo): inscripción al inscribir (vence al iniciar la temporada),
+arbitraje de ambos equipos y multa por roja al firmar cada cédula.
+
 Pendiente para fases siguientes: envío real por WhatsApp/correo (hoy `DevMessenger` escribe los códigos en el log)
 limpieza de imágenes subidas que nunca se usaron, y tiempo real (Socket.IO) para marcador y tabla en vivo.
 Límite conocido: al corregir un resultado se recalculan las suspensiones de ese partido, no la acumulación de amarillas de partidos posteriores.
