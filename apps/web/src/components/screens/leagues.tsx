@@ -106,7 +106,7 @@ function TableTab({ season }: { season: Season }) {
   const [round, setRound] = useState<number | null>(null)
   const [live, setLive] = useState(false)
   const full = useApi<Standings>(["standings", season.id], `/seasons/${season.id}/standings`)
-  const q = useApi<Standings>(["standings", season.id, round, live], `/seasons/${season.id}/standings?${live ? "live=true" : round ? `round=${round}` : ""}`, { refetchInterval: live ? 30_000 : undefined })
+  const q = useApi<Standings>(["standings", season.id, round, live], `/seasons/${season.id}/standings?${live ? "live=true" : round ? `round=${round}` : ""}`)
   const last = full.data?.lastRound ?? 0
   const totalRounds = (season.teams.filter((t) => t.status === "inscrito").length % 2 ? 1 : 0) + Math.max(season.teams.filter((t) => t.status === "inscrito").length - 1, 1)
   return (

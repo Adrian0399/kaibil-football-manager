@@ -21,6 +21,7 @@ import { MatchesService } from "./matches/matches.service"
 import { CompetitionController } from "./competition/competition.controller"
 import { CompetitionService } from "./competition/competition.service"
 import { PaymentsService } from "./payments/payments.service"
+import { RealtimeService } from "./realtime/realtime.service"
 import type { Env } from "./env"
 import { HealthController } from "./health.controller"
 import { InstanceController, InstanceService } from "./instance/instance.controller"
@@ -48,6 +49,7 @@ export class AppModule {
         MatchesService,
         CompetitionService,
         PaymentsService,
+        RealtimeService,
         AuditService,
         NotificationsService,
         AuthService,

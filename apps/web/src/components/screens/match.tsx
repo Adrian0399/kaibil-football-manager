@@ -317,7 +317,7 @@ export function MatchScreen() {
   const router = useRouter()
   const { role } = useSession()
   const now = useNow(1000)
-  const q = useApi<MatchDetail>(["match", id], `/matches/${id}`, { refetchInterval: 15_000 })
+  const q = useApi<MatchDetail>(["match", id], `/matches/${id}`)
   const season = useApi<Season>(["season", q.data?.seasonId], q.data ? `/seasons/${q.data.seasonId}` : null)
   const tab = search.get("tab") ?? "eventos"
 

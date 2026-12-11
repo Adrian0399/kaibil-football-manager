@@ -147,7 +147,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logged = role !== "publico"
   const inst = instance?.setupDone ? instance : null
   const notes = useNotifications(logged)
-  const live = useApi<MatchListItem[]>(["matches", "live"], inst?.modules.envivo ? "/matches?status=en_vivo,medio_tiempo" : null, { refetchInterval: 60_000 })
+  const live = useApi<MatchListItem[]>(["matches", "live"], inst?.modules.envivo ? "/matches?status=en_vivo,medio_tiempo" : null)
   const anyLive = (live.data?.length ?? 0) > 0
   const nav = navFor(role, !!inst?.modules.envivo, user)
   const unread = notes.data?.unread ?? 0

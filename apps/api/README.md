@@ -120,6 +120,14 @@ plazo de altas y bajas (los pendientes se pueden quitar siempre); edad de la cat
 | `PUT /matches/:id/result` | Admin | Corrección con motivo: recalcula marcador y suspensiones; cancela multas que ya no aplican |
 | `POST /matches/:id/status` | Admin | Suspender o cancelar (un suspendido se reprograma) |
 
+### Tiempo real (Socket.IO)
+
+- Ruta `/socket.io` (sin barra final; detrás del front queda en `/api/socket.io`). Sin sesión: cualquiera puede escuchar.
+- Evento único `match` con `{ id }`. Se emite después de confirmar cada cambio de un partido (pase de lista, reloj, eventos, captura rápida, penales, cédula, no presentación, corrección, estado, alineación y reprogramación).
+- Nunca lleva datos: el cliente vuelve a pedir el partido, las listas, la tabla y las estadísticas por REST, así se respetan los permisos (ligas privadas, elegibles del árbitro).
+- Solo acepta conexiones sin `Origin` o desde `WEB_ORIGIN`, igual que `originCheck`.
+- Un solo proceso, sin adaptador Redis: suficiente para una instancia (ROADMAP 8.1).
+
 ## Endpoints (módulo 6: tabla, liguilla, disciplina y pagos)
 
 | Método y ruta | Quién | Qué hace |

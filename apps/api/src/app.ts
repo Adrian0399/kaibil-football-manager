@@ -9,6 +9,7 @@ import { AppModule } from "./app.module"
 import type { Messenger } from "./auth/messenger"
 import type { Storage } from "./files/storage"
 import { originCheck, rateLimit } from "./common/security"
+import { RealtimeService } from "./realtime/realtime.service"
 import type { Env } from "./env"
 
 /** Arma la aplicación. Lo usan main.ts y las pruebas (con su propia base y mensajería). */
@@ -22,6 +23,7 @@ export async function createApp(deps: { env: Env; db: Database; messenger: Messe
   rateLimit(fastify, { prefix: ["/auth/login", "/auth/otp", "/auth/password", "/invites/", "/instance/setup", "/files"], max: deps.env.NODE_ENV === "test" ? 1000 : 10, windowMs: 60_000 })
   app.enableCors({ origin: deps.env.WEB_ORIGIN, credentials: true })
   app.enableShutdownHooks()
+  app.get(RealtimeService).attach(app.getHttpServer(), deps.env.WEB_ORIGIN)
   await app.init()
   return app
 }

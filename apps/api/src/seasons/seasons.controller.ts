@@ -3,13 +3,17 @@ import { z } from "zod"
 import { CloneSeason, Enroll, MatchSchedulePatch, SeasonInput, SeasonPatch } from "@kaibil/contracts"
 import { Auth, OptionalAuth, Public, Roles, type AuthContext } from "../common/auth-context"
 import { parse } from "../common/validate"
+import { RealtimeService } from "../realtime/realtime.service"
 import { SeasonsService } from "./seasons.service"
 
 const Id = z.uuid()
 
 @Controller()
 export class SeasonsController {
-  constructor(@Inject(SeasonsService) private readonly seasons: SeasonsService) {}
+  constructor(
+    @Inject(SeasonsService) private readonly seasons: SeasonsService,
+    @Inject(RealtimeService) private readonly realtime: RealtimeService,
+  ) {}
 
   @Roles("admin")
   @Post("seasons")
@@ -74,7 +78,9 @@ export class SeasonsController {
 
   @Roles("admin")
   @Patch("matches/:id/schedule")
-  move(@Auth() a: AuthContext, @Param("id") id: string, @Body() body: unknown) {
-    return this.seasons.moveMatch(a, parse(Id, id), parse(MatchSchedulePatch, body))
+  async move(@Auth() a: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    const res = await this.seasons.moveMatch(a, parse(Id, id), parse(MatchSchedulePatch, body))
+    this.realtime.match(id)
+    return res
   }
 }

@@ -25,10 +25,54 @@ export function ApiProvider({ children }: { children: ReactNode }) {
   )
   return (
     <QueryClientProvider client={client}>
+      <Realtime />
       <InstanceBrand />
       {children}
     </QueryClientProvider>
   )
+}
+
+/** Lo que depende del resultado de un partido. Solo se vuelven a pedir las consultas que están en pantalla. */
+const MATCH_DEPENDENT: QueryKey[] = [["matches"], ["standings"], ["stats"], ["bracket"], ["rounds"]]
+
+/**
+ * Tiempo real (Socket.IO). La API solo avisa qué partido cambió; aquí se vuelven a pedir los datos por REST.
+ * Los avisos seguidos (un gol, luego la tarjeta) se juntan para no repetir consultas.
+ * Al reconectar se refresca todo lo de partidos por si algo cambió mientras no había señal.
+ */
+function Realtime() {
+  const qc = useQueryClient()
+  useEffect(() => {
+    let socket: import("socket.io-client").Socket | undefined
+    let closed = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const pending = new Set<string>()
+    const flush = () => {
+      timer = undefined
+      for (const id of pending) void qc.invalidateQueries({ queryKey: ["match", id] })
+      pending.clear()
+      for (const key of MATCH_DEPENDENT) void qc.invalidateQueries({ queryKey: key })
+    }
+    void import("socket.io-client").then(({ io }) => {
+      if (closed) return
+      // Mismo origen: el front reenvía /api a la API (rewrites en desarrollo, Caddy en producción)
+      socket = io({ path: "/api/socket.io", addTrailingSlash: false, withCredentials: true })
+      socket.on("match", ({ id }: { id: string }) => {
+        pending.add(id)
+        timer ??= setTimeout(flush, 300)
+      })
+      socket.io.on("reconnect", () => {
+        void qc.invalidateQueries({ queryKey: ["match"] })
+        for (const key of MATCH_DEPENDENT) void qc.invalidateQueries({ queryKey: key })
+      })
+    })
+    return () => {
+      closed = true
+      clearTimeout(timer)
+      socket?.close()
+    }
+  }, [qc])
+  return null
 }
 
 const noop = () => () => {}

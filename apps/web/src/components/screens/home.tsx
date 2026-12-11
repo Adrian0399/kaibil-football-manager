@@ -58,7 +58,7 @@ export function Onboarding() {
 
 function AdminHome({ name, today }: { name: string; today: string }) {
   const now = useNow(60_000)
-  const day = useApi<MatchListItem[]>(["matches", "day", today], `/matches?date=${today}`, { refetchInterval: 30_000 })
+  const day = useApi<MatchListItem[]>(["matches", "day", today], `/matches?date=${today}`)
   const toSign = useApi<MatchListItem[]>(["matches", "to-sign"], "/matches?status=finalizado")
   const pending = useApi<PendingRoster[]>(["pending"], "/rosters/pending")
   const audit = useApi<{ items: AuditRow[] }>(["audit", "recent"], "/audit?limit=6")
@@ -114,7 +114,7 @@ function AdminHome({ name, today }: { name: string; today: string }) {
 }
 
 function RefereeHome({ name, today }: { name: string; today: string }) {
-  const q = useApi<MatchListItem[]>(["matches", "mine"], "/matches?mine=true", { refetchInterval: 60_000 })
+  const q = useApi<MatchListItem[]>(["matches", "mine"], "/matches?mine=true")
   const all = q.data ?? []
   const todays = all.filter((m) => m.date === today && !["validado", "forfeit", "cancelado"].includes(m.status))
   const later = all.filter((m) => m.date && m.date > today && ["programado", "reprogramado"].includes(m.status)).slice(0, 6)

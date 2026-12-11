@@ -41,7 +41,7 @@ export function PublicHomeScreen() {
   const now = useNow(1000)
   const today = useToday()
   const leagues = useApi<League[]>(["leagues"], "/leagues")
-  const live = useApi<MatchListItem[]>(["matches", "live"], "/matches?status=en_vivo,medio_tiempo", { refetchInterval: 20_000 })
+  const live = useApi<MatchListItem[]>(["matches", "live"], "/matches?status=en_vivo,medio_tiempo")
   const plus = (days: number) => {
     const d = new Date(`${today}T12:00:00`)
     d.setDate(d.getDate() + days)

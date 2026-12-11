@@ -200,7 +200,7 @@ function Console() {
   const [notes, setNotes] = useState("")
   const [pens, setPens] = useState({ home: "", away: "" })
   const [present, setPresent] = useState<Record<string, string[]>>({})
-  const q = useApi<MatchDetail>(["match", id], `/matches/${id}`, { refetchInterval: 20_000 })
+  const q = useApi<MatchDetail>(["match", id], `/matches/${id}`)
   const season = useApi<Season>(["season", q.data?.seasonId], q.data ? `/seasons/${q.data.seasonId}` : null)
 
   return (

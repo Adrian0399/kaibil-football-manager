@@ -28,6 +28,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "sharp": "^0.35.5",
+    "socket.io": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -35,9 +36,10 @@
     "@nestjs/testing": "^12.4.2",
     "@types/node": "^22",
     "esbuild": "^0.28.2",
+    "postgres": "^4.1.0",
+    "socket.io-client": "^4.8.4",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.0",
-    "postgres": "^4.1.0"
+    "vitest": "^5.1.0"
   }
 }

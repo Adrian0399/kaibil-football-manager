@@ -14,7 +14,7 @@ export function LiveScreen() {
   const today = useToday()
   const { data: inst } = useInstance()
   // Mientras no hay tiempo real (Socket.IO), se consulta cada 10 segundos
-  const q = useApi<MatchListItem[]>(["matches", "day", today], today ? `/matches?date=${today}` : null, { refetchInterval: 10_000 })
+  const q = useApi<MatchListItem[]>(["matches", "day", today], today ? `/matches?date=${today}` : null)
   if (inst?.setupDone && !inst.modules.envivo) return <EmptyState icon={RadioIcon} title="Partido en vivo no está activo" description="Esta liga publica los resultados al terminar cada partido." />
   return (
     <>
