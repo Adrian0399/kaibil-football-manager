@@ -23,10 +23,14 @@ type Props = {
   initialDate: string
   /** Enlace de cada partido de la lista */
   getHref?: (m: CalendarMatch) => string | undefined
+  /** Avisa el mes visible (0 = enero) para cargar sus partidos */
+  onMonthChange?: (year: number, month: number) => void
+  /** Cargando los partidos del mes visible */
+  loading?: boolean
 }
 
 /** Calendario mensual con días de partido y la lista de partidos del día elegido. */
-export function MatchCalendar({ matches, initialDate, getHref }: Props) {
+export function MatchCalendar({ matches, initialDate, getHref, onMonthChange, loading }: Props) {
   const [iy, im, id] = initialDate.split("-").map(Number) as [number, number, number]
   const [view, setView] = useState({ year: iy, month: im - 1 })
   const [selected, setSelected] = useState(initialDate)
@@ -47,11 +51,11 @@ export function MatchCalendar({ matches, initialDate, getHref }: Props) {
     ]
   }, [view])
 
-  const move = (delta: number) =>
-    setView(({ year, month }) => {
-      const d = new Date(year, month + delta, 1)
-      return { year: d.getFullYear(), month: d.getMonth() }
-    })
+  const move = (delta: number) => {
+    const d = new Date(view.year, view.month + delta, 1)
+    setView({ year: d.getFullYear(), month: d.getMonth() })
+    onMonthChange?.(d.getFullYear(), d.getMonth())
+  }
 
   const dayMatches = byDate.get(selected) ?? []
   const [sy, sm, sd] = selected.split("-").map(Number) as [number, number, number]
@@ -78,7 +82,7 @@ export function MatchCalendar({ matches, initialDate, getHref }: Props) {
           </div>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center">
+        <div className={cn("grid grid-cols-7 gap-1 text-center transition-opacity", loading && "opacity-60")} aria-busy={loading || undefined}>
           {weekDays.map((d) => (
             <span key={d} className="pb-1 text-xs text-muted-foreground">
               {d}

@@ -226,3 +226,18 @@ describe("agenda", () => {
     expect(day.every((m: { date: string }) => m.date === "2027-01-09")).toBe(true)
   })
 })
+
+describe("listado para el calendario", () => {
+  it("un mes completo llega entero aunque pase de 300 partidos; filtra por liga; rechaza rangos largos", async () => {
+    // 350 partidos en marzo de 2027, sin cancha (no chocan entre sí)
+    await h.db.insert(s.matches).values(Array.from({ length: 350 }, (_, i) => ({ seasonId, roundId: regularRound, homeId: T.home, awayId: T.away, startsAt: new Date(Date.UTC(2027, 2, 1 + (i % 28), 18, i)) })))
+    const month = await anon.get("/matches?from=2027-03-01&to=2027-03-31")
+    expect(month.body).toHaveLength(350)
+    const [otherLeague] = await h.db.insert(s.leagues).values({ name: "Liga sin partidos", modality: "7v7", category: "varonil" }).returning()
+    expect((await anon.get(`/matches?from=2027-03-01&to=2027-03-31&leagueId=${otherLeague!.id}`)).body).toEqual([])
+    const own = (await anon.get(`/matches?from=2027-03-01&to=2027-03-31&leagueId=${month.body[0].leagueId}`)).body
+    expect(own).toHaveLength(350)
+    expect((await anon.get("/matches?from=2027-03-01&to=2027-06-30")).status).toBe(400)
+    expect((await anon.get("/matches?from=2027-03-31&to=2027-03-01")).status).toBe(400)
+  })
+})

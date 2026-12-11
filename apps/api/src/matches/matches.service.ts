@@ -15,6 +15,9 @@ import { syncRosterStatus } from "../competition/roster-status"
 type EventIn = z.infer<typeof MatchEventInput>
 const LIVE = ["en_vivo", "medio_tiempo"] as const
 const CLOSED = ["validado", "forfeit", "cancelado"] as const
+/** Un mes de una sede grande ronda 700 partidos; una temporada de 24 equipos a doble vuelta, 560. */
+const SCOPED_LIMIT = 2000
+const OPEN_LIMIT = 300
 const tz = sql`(select timezone from instance_config limit 1)`
 const localDate = sql<string>`to_char(${s.matches.startsAt} at time zone ${tz}, 'YYYY-MM-DD')`
 const localTime = sql<string>`to_char(${s.matches.startsAt} at time zone ${tz}, 'HH24:MI')`
@@ -109,10 +112,14 @@ export class MatchesService {
   // ---------------------------------------------------------------- lectura
 
   async list(q: z.infer<typeof MatchQuery>, viewer?: AuthContext) {
+    // Acotada (un día, un rango de hasta 62 días, una temporada o un equipo): todo lo que cabe ahí.
+    // Sin acotar: solo los primeros, para no mandar la historia completa.
+    const scoped = !!(q.date || (q.from && q.to) || q.seasonId || q.seasonTeamId)
     const where: SQL[] = []
     if (q.date) where.push(sql`${localDate} = ${q.date}`)
     if (q.from) where.push(sql`${localDate} >= ${q.from}`)
     if (q.to) where.push(sql`${localDate} <= ${q.to}`)
+    if (q.leagueId) where.push(eq(s.seasons.leagueId, q.leagueId))
     if (q.seasonId) where.push(eq(s.matches.seasonId, q.seasonId))
     if (q.seasonTeamId) where.push(or(eq(s.matches.homeId, q.seasonTeamId), eq(s.matches.awayId, q.seasonTeamId))!)
     if (q.status) where.push(inArray(s.matches.status, q.status.split(",") as never))
@@ -139,7 +146,7 @@ export class MatchesService {
       .leftJoin(s.fields, eq(s.fields.id, s.matches.fieldId))
       .where(where.length ? and(...where) : undefined)
       .orderBy(asc(s.matches.startsAt))
-      .limit(300)
+      .limit(scoped ? SCOPED_LIMIT : OPEN_LIMIT)
   }
 
   async get(id: string, viewer?: AuthContext) {

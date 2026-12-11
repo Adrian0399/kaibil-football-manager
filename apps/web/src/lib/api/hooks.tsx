@@ -1,6 +1,6 @@
 "use client"
 
-import { QueryClient, QueryClientProvider, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
+import { keepPreviousData, QueryClient, QueryClientProvider, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query"
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react"
 import { toast } from "sonner"
 import type { MatchStatus } from "@/components/sport/matches/match-status-badge"
@@ -88,10 +88,13 @@ export function useHydrated() {
   )
 }
 
-/** GET con caché. `null` como ruta = no consultar todavía. */
-export function useApi<T>(key: QueryKey, path: string | null, opts: { refetchInterval?: number; enabled?: boolean } = {}) {
+/**
+ * GET con caché. `null` como ruta = no consultar todavía.
+ * `keepPrevious`: mientras llega la consulta nueva (otro mes, otro filtro) se siguen mostrando los datos anteriores.
+ */
+export function useApi<T>(key: QueryKey, path: string | null, opts: { refetchInterval?: number; enabled?: boolean; keepPrevious?: boolean } = {}) {
   const hydrated = useHydrated()
-  const q = useQuery<T>({ queryKey: key, queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path && opts.enabled !== false, refetchInterval: opts.refetchInterval })
+  const q = useQuery<T>({ queryKey: key, queryFn: ({ signal }) => api<T>(path!, { signal }), enabled: !!path && opts.enabled !== false, refetchInterval: opts.refetchInterval, placeholderData: opts.keepPrevious ? keepPreviousData : undefined })
   return hydrated ? q : { ...q, data: undefined, error: null, isLoading: true }
 }
 

@@ -13,15 +13,17 @@ export function CalendarScreen() {
   const leagues = useApi<League[]>(["leagues"], "/leagues")
   const mine = role !== "publico" && role !== "admin"
   const [filter, setFilter] = useState<string>(mine ? "mios" : "todas")
-  // Tres meses alrededor de hoy
+  // Mes visible (YYYY-MM); empieza en el de hoy y cambia al navegar
+  const [month, setMonth] = useState<string | null>(null)
+  const visible = month ?? today?.slice(0, 7) ?? null
   const range = (() => {
-    if (!today) return null
-    const d = new Date(`${today}T12:00:00`)
-    const from = new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 10)
-    const to = new Date(d.getFullYear(), d.getMonth() + 2, 0).toISOString().slice(0, 10)
-    return `from=${from}&to=${to}`
+    if (!visible) return null
+    const [y, m] = visible.split("-").map(Number) as [number, number]
+    const last = new Date(y, m, 0).getDate()
+    return `from=${visible}-01&to=${visible}-${String(last).padStart(2, "0")}`
   })()
-  const q = useApi<MatchListItem[]>(["matches", "range", range, filter], range ? `/matches?${range}${filter === "mios" ? "&mine=true" : ""}` : null)
+  const scope = filter === "mios" ? "&mine=true" : filter === "todas" ? "" : `&leagueId=${filter}`
+  const q = useApi<MatchListItem[]>(["matches", "range", range, filter], range ? `/matches?${range}${scope}` : null, { keepPrevious: true })
   const options = [...(mine ? [{ id: "mios", label: "Mis partidos" }] : []), { id: "todas", label: "Todas las ligas" }, ...(leagues.data ?? []).map((l) => ({ id: l.id, label: l.name }))]
 
   return (
@@ -32,10 +34,11 @@ export function CalendarScreen() {
         <Query q={q}>
           {(matches) => (
             <MatchCalendar
-              key={filter}
               initialDate={today}
+              loading={q.isFetching}
+              onMonthChange={(y, m) => setMonth(`${y}-${String(m + 1).padStart(2, "0")}`)}
               matches={matches
-                .filter((m) => m.date && (filter === "mios" || filter === "todas" || m.leagueId === filter))
+                .filter((m) => m.date)
                 .map((m) => ({ id: m.id, date: m.date!, time: m.time ?? "", field: `${m.field ?? ""}, ${m.league}`, home: toTeam(m.home), away: toTeam(m.away), score: isClosed(m.status) || m.status === "en_vivo" ? `${m.homeGoals}-${m.awayGoals}` : undefined }))}
               getHref={(m) => (m.id ? `/partidos/${m.id}` : undefined)}
             />

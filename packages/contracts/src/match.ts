@@ -41,15 +41,22 @@ export const Forfeit = z.object({ absentSeasonTeamId: id, reason: z.string().tri
 
 export const MatchStatusChange = z.object({ status: z.enum(["suspendido", "cancelado"]), reason: z.string().trim().min(3).max(300) })
 
-export const MatchQuery = z.object({
-  date: isoDate.optional(),
-  /** Rango (incluye ambos extremos) para el calendario mensual */
-  from: isoDate.optional(),
-  to: isoDate.optional(),
-  /** Solo los míos: árbitro asignado, equipos del DT o del jugador */
-  mine: z.enum(["true", "false"]).optional(),
-  seasonId: id.optional(),
-  /** Partidos de un equipo en una temporada (local o visita) */
-  seasonTeamId: id.optional(),
-  status: z.string().optional(),
-})
+/** Días máximos de un rango: un mes visible del calendario más holgura. */
+export const MATCH_RANGE_DAYS = 62
+
+export const MatchQuery = z
+  .object({
+    date: isoDate.optional(),
+    /** Rango (incluye ambos extremos) para el calendario mensual */
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+    /** Solo los míos: árbitro asignado, equipos del DT o del jugador */
+    mine: z.enum(["true", "false"]).optional(),
+    leagueId: id.optional(),
+    seasonId: id.optional(),
+    /** Partidos de un equipo en una temporada (local o visita) */
+    seasonTeamId: id.optional(),
+    status: z.string().optional(),
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, { message: "El rango termina antes de empezar", path: ["to"] })
+  .refine((q) => !q.from || !q.to || (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 <= MATCH_RANGE_DAYS, { message: `El rango no puede pasar de ${MATCH_RANGE_DAYS} días`, path: ["to"] })
