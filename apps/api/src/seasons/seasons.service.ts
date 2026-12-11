@@ -451,11 +451,13 @@ export class SeasonsService {
       }
 
       const published = season.status !== "calendario_borrador"
-      if (published && !input.reason) throw badRequest("falta_motivo", "Escribe el motivo del cambio: llega en el aviso a los equipos", { reason: "Obligatorio" })
+      // Partido sin fecha (p. ej. de liguilla): se programa por primera vez, no se reprograma
+      const firstTime = m.startsAt === null
+      if (published && !firstTime && !input.reason) throw badRequest("falta_motivo", "Escribe el motivo del cambio: llega en el aviso a los equipos", { reason: "Obligatorio" })
       const [before] = await tx.select({ date: localDate, time: localTime, fieldId: s.matches.fieldId }).from(s.matches).where(eq(s.matches.id, matchId))
       await tx
         .update(s.matches)
-        .set({ startsAt: localToUtc(input.date, input.time), fieldId: field.id, status: published ? "reprogramado" : m.status, version: m.version + 1 })
+        .set({ startsAt: localToUtc(input.date, input.time), fieldId: field.id, status: published && !firstTime ? "reprogramado" : m.status, version: m.version + 1 })
         .where(eq(s.matches.id, matchId))
       if (refereeId !== current?.userId) {
         await tx.delete(s.matchReferees).where(and(eq(s.matchReferees.matchId, matchId), eq(s.matchReferees.role, "central")))
@@ -473,9 +475,15 @@ export class SeasonsService {
           .innerJoin(s.players, eq(s.players.id, s.rosters.playerId))
           .where(and(inArray(s.rosters.seasonTeamId, [m.homeId, m.awayId]), sql`${s.rosters.leftAt} is null`, sql`${s.players.userId} is not null`))
         const ids = [...staff.map((x) => x.userId), ...players.map((x) => x.userId!), ...(refereeId ? [refereeId] : []), ...(current?.userId && current.userId !== refereeId ? [current.userId] : [])]
-        await this.notifications.toUsers(tx, ids, { kind: "aviso", title: "Cambio de horario", body: `${field.name}, ${input.date} a las ${input.time}. Motivo: ${input.reason}`, href: `/partidos/${matchId}` })
+        await this.notifications.toUsers(
+          tx,
+          ids,
+          firstTime
+            ? { kind: "aviso", title: "Partido programado", body: `${field.name}, ${input.date} a las ${input.time}.`, href: `/partidos/${matchId}` }
+            : { kind: "aviso", title: "Cambio de horario", body: `${field.name}, ${input.date} a las ${input.time}. Motivo: ${input.reason}`, href: `/partidos/${matchId}` },
+        )
       }
-      await this.audit.log(tx, { userId: actor.userId, entity: "match", entityId: matchId, action: published ? "reprogramo_partido" : "movio_partido_borrador", before: { ...before, refereeId: current?.userId ?? null }, after: { ...input, refereeId }, reason: input.reason })
+      await this.audit.log(tx, { userId: actor.userId, entity: "match", entityId: matchId, action: firstTime ? "programo_partido" : published ? "reprogramo_partido" : "movio_partido_borrador", before: { ...before, refereeId: current?.userId ?? null }, after: { ...input, refereeId }, reason: input.reason })
       return { warnings }
     })
     return res
