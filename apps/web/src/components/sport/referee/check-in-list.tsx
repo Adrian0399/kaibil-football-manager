@@ -1,9 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { CheckIcon, QrCodeIcon } from "lucide-react"
+import { CheckIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
 import type { RosterPlayer } from "@/components/demo/data"
 import { PlayerStatusBadge } from "@/components/sport/players/player-status"
 
@@ -40,9 +39,6 @@ export function CheckInList({
             {present.length} presentes, mínimo {minPlayers} para iniciar
           </p>
         </div>
-        <Button variant="outline" size="sm">
-          <QrCodeIcon /> Escanear credencial
-        </Button>
       </header>
       <ul className="divide-y">
         {players.map((p) => {

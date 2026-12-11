@@ -355,6 +355,27 @@ export class MatchesService {
     })
   }
 
+  /**
+   * Deshacer del árbitro: anula el último evento REGISTRADO (por hora de captura, no por minuto de juego).
+   * Lo resuelve el servidor para que un toque rápido nunca anule un evento anterior por error.
+   */
+  async undoLast(actor: AuthContext, matchId: string) {
+    return this.db.transaction(async (tx) => {
+      await this.assertCaptor(tx, actor, matchId)
+      const { match } = await this.load(tx, matchId, true)
+      if (match.signedAt) throw conflict("partido_cerrado", "La cédula ya está firmada: pide al administrador una corrección")
+      const [last] = await tx
+        .select({ id: s.matchEvents.id })
+        .from(s.matchEvents)
+        .where(and(eq(s.matchEvents.matchId, matchId), isNull(s.matchEvents.voidedAt)))
+        .orderBy(sql`${s.matchEvents.createdAt} desc`, sql`${s.matchEvents.id} desc`)
+        .limit(1)
+      if (!last) throw notFound("un evento para deshacer")
+      const [ev] = await tx.update(s.matchEvents).set({ voidedAt: new Date(), voidedBy: actor.userId }).where(eq(s.matchEvents.id, last.id)).returning()
+      return { event: ev!, score: await this.recalcScore(tx, matchId, match.homeId) }
+    })
+  }
+
   private async replaceEvents(tx: Tx, ctx: Awaited<ReturnType<MatchesService["load"]>>, actor: AuthContext, input: z.infer<typeof QuickResult>) {
     for (const e of input.events) await this.checkEvent(tx, ctx, e, false)
     await tx

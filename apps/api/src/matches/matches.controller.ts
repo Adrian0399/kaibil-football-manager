@@ -77,6 +77,13 @@ export class MatchesController {
   }
 
   @Roles(...CAPTORS)
+  @Post(":id/events/undo")
+  @HttpCode(200)
+  undo(@Auth() a: AuthContext, @Param("id") id: string) {
+    return this.changed(id, this.matches.undoLast(a, parse(Id, id)))
+  }
+
+  @Roles(...CAPTORS)
   @Delete(":id/events/:eventId")
   voidEvent(@Auth() a: AuthContext, @Param("id") id: string, @Param("eventId") eventId: string) {
     return this.changed(id, this.matches.voidEvent(a, parse(Id, id), parse(Id, eventId)))

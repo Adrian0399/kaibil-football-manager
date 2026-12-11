@@ -241,3 +241,21 @@ describe("listado para el calendario", () => {
     expect((await anon.get("/matches?from=2027-03-31&to=2027-03-01")).status).toBe(400)
   })
 })
+
+describe("deshacer del árbitro", () => {
+  it("anula el último evento registrado aunque su minuto sea anterior", async () => {
+    const id = await match()
+    await ref.post(`/matches/${id}/checkin`, { seasonTeamId: T.home, playerIds: P.home.slice(0, 6) })
+    await ref.post(`/matches/${id}/checkin`, { seasonTeamId: T.away, playerIds: P.away.slice(0, 6) })
+    await ref.post(`/matches/${id}/start`, { period: "1T" })
+    await ref.post(`/matches/${id}/events`, ev("gol", "home", P.home[1], { minute: 20 }))
+    await ref.post(`/matches/${id}/events`, ev("amarilla", "away", P.away[1], { minute: 12 }))
+    const undo = await ref.post(`/matches/${id}/events/undo`)
+    expect(undo.status).toBe(200)
+    expect(undo.body.event.type).toBe("amarilla")
+    expect(undo.body.score).toEqual({ home: 1, away: 0 })
+    expect((await ref.post(`/matches/${id}/events/undo`)).body.event.type).toBe("gol")
+    expect((await ref.post(`/matches/${id}/events/undo`)).status).toBe(404)
+    expect((await other.post(`/matches/${id}/events/undo`)).status).toBe(403)
+  })
+})

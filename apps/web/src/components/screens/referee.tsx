@@ -58,6 +58,8 @@ function LiveConsole({ m, season, blue }: { m: MatchDetail; season: Season; blue
   const act = useAct()
   const now = useNow(1000)
   const [pending, setPending] = useState<Pending | null>(null)
+  // Mientras se guarda un evento no se puede deshacer: así nunca se anula el anterior por un toque rápido
+  const [saving, setSaving] = useState(false)
   const { clock, period } = clockLabel(m.period, m.periodStartedAt, m.halfMinutes, now)
   const running = m.period === "1T" || m.period === "2T"
   const team = (id: string) => season.teams.find((t) => t.id === id)!
@@ -68,12 +70,20 @@ function LiveConsole({ m, season, blue }: { m: MatchDetail; season: Season; blue
   const register = async (playerId: string) => {
     if (!pending) return
     const minute = liveMinute(m.period, m.periodStartedAt, m.halfMinutes, now)
-    // syncId evita duplicados si la señal falla y el árbitro vuelve a tocar
-    const ok = await act(() => api(`/matches/${m.id}/events`, { body: { type: pending.type, minute, seasonTeamId: pending.team, playerId, syncId: crypto.randomUUID() } }), { invalidate: inv })
-    if (ok) toast.success(`${eventLabel[pending.type]} al minuto ${minute}`)
+    const type = pending.type
     setPending(null)
+    setSaving(true)
+    // syncId evita duplicados si la señal falla y el árbitro vuelve a tocar
+    const ok = await act(() => api(`/matches/${m.id}/events`, { body: { type, minute, seasonTeamId: pending.team, playerId, syncId: crypto.randomUUID() } }), { invalidate: inv })
+    setSaving(false)
+    if (ok) toast.success(`${eventLabel[type]} al minuto ${minute}`)
   }
-  const lastEvent = m.events.at(-1)
+  const undo = async () => {
+    setSaving(true)
+    const r = await act(() => api<{ event: { type: string } }>(`/matches/${m.id}/events/undo`, { method: "POST" }), { invalidate: inv })
+    setSaving(false)
+    if (r) toast.success(`${eventLabel[r.event.type] ?? "Evento"} anulado`)
+  }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
@@ -179,7 +189,7 @@ function LiveConsole({ m, season, blue }: { m: MatchDetail; season: Season; blue
         {!running && <p className="text-center text-sm text-muted-foreground">Inicia el tiempo para registrar eventos.</p>}
         <div className="flex items-center justify-between border-t pt-3">
           <span className="text-sm text-muted-foreground">{m.events.length} eventos</span>
-          <Button variant="outline" size="sm" disabled={!lastEvent} onClick={() => lastEvent && act(() => api(`/matches/${m.id}/events/${lastEvent.id}`, { method: "DELETE" }), { success: "Evento anulado", invalidate: inv })}>
+          <Button variant="outline" size="sm" disabled={!m.events.length || saving} onClick={undo}>
             <Undo2Icon /> Deshacer último
           </Button>
         </div>
@@ -238,6 +248,11 @@ function Console() {
         }
 
         const saveQuick = async (r: QuickResult) => {
+          // El pase de lista también cuenta en captura rápida: es la asistencia para la liguilla
+          if (step === 0) {
+            if (!ready) return toast.error(`Pasa lista primero: cada equipo necesita al menos ${min} presentes`)
+            if (!(await saveCheckIn())) return
+          }
           const byNumber = (side: "home" | "away", n: number) => eligible[side].find((p) => p.number === n)?.playerId
           if (r.scorers.home.length !== r.goals.home || r.scorers.away.length !== r.goals.away) return toast.error("Asigna un goleador a cada gol")
           const events = [
@@ -247,6 +262,17 @@ function Console() {
           setNotes(r.notes)
           await act(() => api(`/matches/${m.id}/quick-result`, { body: { events } }), { success: "Resultado capturado. Revisa y firma la cédula.", invalidate: inv })
         }
+
+        const checkInGrid = (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[
+              ["home", m.homeId],
+              ["away", m.awayId],
+            ].map(([side, tid]) => (
+              <CheckInList key={tid} title={team(tid!).name} players={toRoster(eligible[side as "home" | "away"])} minPlayers={min} value={checked(tid!)} onChange={(ids) => setPresent({ ...present, [tid!]: ids })} />
+            ))}
+          </div>
+        )
 
         const sides = reportSides(m, s)
         return (
@@ -277,6 +303,13 @@ function Console() {
               </div>
             )}
 
+            {step === 0 && mode === "rapida" && (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Pase de lista: quién se presentó. Cuenta como asistencia para la liguilla.</p>
+                {checkInGrid}
+              </div>
+            )}
+
             {step < 2 && mode === "rapida" && (
               <QuickResultForm
                 home={toUi(m.homeId)}
@@ -289,14 +322,7 @@ function Console() {
 
             {step === 0 && mode === "vivo" && (
               <div className="space-y-4">
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {[
-                    ["home", m.homeId],
-                    ["away", m.awayId],
-                  ].map(([side, tid]) => (
-                    <CheckInList key={tid} title={team(tid!).name} players={toRoster(eligible[side as "home" | "away"])} minPlayers={min} value={checked(tid!)} onChange={(ids) => setPresent({ ...present, [tid!]: ids })} />
-                  ))}
-                </div>
+                {checkInGrid}
                 <div className="sticky bottom-20 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-lg ring-1 ring-foreground/10 md:bottom-4">
                   <p className="text-sm">{ready ? "Ambos equipos tienen jugadores suficientes." : `Cada equipo necesita al menos ${min} presentes.`}</p>
                   <div className="flex flex-wrap gap-2">
