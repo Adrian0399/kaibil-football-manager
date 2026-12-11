@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Post, Req, Res } from "@nestjs/common"
+import { localToday } from "../common/local-date"
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { and, desc, eq, isNull, ne, or, sql } from "drizzle-orm"
 import { randomInt } from "node:crypto"
@@ -107,7 +108,7 @@ export class InvitesService {
       .limit(1)
     if (!st) throw conflict("equipo_sin_temporada", "El equipo no está inscrito en una temporada abierta")
     const config = SeasonConfig.parse(st.config)
-    if (config.roster.changesUntil && new Date().toISOString().slice(0, 10) > config.roster.changesUntil) {
+    if (config.roster.changesUntil && (await localToday(tx)) > config.roster.changesUntil) {
       throw conflict("fuera_de_plazo", `El plazo para altas terminó el ${config.roster.changesUntil}`)
     }
     const count = await tx.$count(s.rosters, and(eq(s.rosters.seasonTeamId, st.id), isNull(s.rosters.leftAt)))

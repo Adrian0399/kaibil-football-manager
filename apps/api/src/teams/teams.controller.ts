@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, Injectable, Param, Patch, Post, Put, Query } from "@nestjs/common"
+import { localToday } from "../common/local-date"
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm"
 import { z } from "zod"
 import { schema as s, type Database } from "@kaibil/db"
@@ -13,7 +14,6 @@ import { FilesService } from "../files/files.controller"
 import { NotificationsService } from "../notifications/notifications.service"
 
 const Id = z.uuid()
-const today = () => new Date().toISOString().slice(0, 10)
 
 /** Edad cumplida en una fecha (para validar la categoría). */
 export function ageOn(birth: string, on: string) {
@@ -56,9 +56,9 @@ export class TeamsService {
     return { ...row, config: SeasonConfig.parse(row.season.config) }
   }
 
-  private assertWindow(season: { status: string }, config: z.infer<typeof SeasonConfig>) {
+  private async assertWindow(db: Executor, season: { status: string }, config: z.infer<typeof SeasonConfig>) {
     if (season.status === "cerrada") throw conflict("temporada_cerrada", "La temporada ya cerró")
-    if (config.roster.changesUntil && today() > config.roster.changesUntil) throw conflict("fuera_de_plazo", `El plazo para altas y bajas terminó el ${config.roster.changesUntil}`)
+    if (config.roster.changesUntil && (await localToday(db)) > config.roster.changesUntil) throw conflict("fuera_de_plazo", `El plazo para altas y bajas terminó el ${config.roster.changesUntil}`)
   }
 
   private assertAge(birthDate: string | null, season: { startDate: string }, config: z.infer<typeof SeasonConfig>) {
@@ -200,7 +200,7 @@ export class TeamsService {
     return this.db.transaction(async (tx) => {
       const { st, season, config, team } = await this.seasonTeam(tx, seasonTeamId)
       await this.assertManages(tx, actor, st.teamId)
-      this.assertWindow(season, config)
+      await this.assertWindow(tx, season, config)
       const [player] = await tx.select().from(s.players).where(eq(s.players.id, input.playerId))
       if (!player?.userId) throw badRequest("jugador_invalido", "Solo se agregan jugadores con cuenta; a los nuevos invítalos")
       this.assertAge(player.birthDate, season, config)
@@ -240,7 +240,7 @@ export class TeamsService {
       const { st, season, config } = await this.seasonTeam(tx, r.seasonTeamId)
       await this.assertManages(tx, actor, st.teamId)
       // Quien nunca jugó (pendiente) se puede quitar fuera de plazo
-      if (r.status !== "pendiente") this.assertWindow(season, config)
+      if (r.status !== "pendiente") await this.assertWindow(tx, season, config)
       await tx.update(s.rosters).set({ leftAt: new Date(), status: "baja", captain: false }).where(eq(s.rosters.id, rosterId))
       await this.audit.log(tx, { userId: actor.userId, entity: "roster", entityId: rosterId, action: "baja_jugador", before: r })
     })
@@ -285,7 +285,7 @@ export class TeamsService {
       const to = await this.seasonTeam(tx, input.toSeasonTeamId)
       if (to.season.id !== r.seasonId) throw badRequest("otra_temporada", "La transferencia es entre equipos de la misma temporada")
       if (to.st.id === r.seasonTeamId) throw badRequest("mismo_equipo", "Ya está en ese equipo")
-      this.assertWindow(to.season, to.config)
+      await this.assertWindow(tx, to.season, to.config)
       if (r.status === "suspendido") throw conflict("suspendido", "Un jugador suspendido no se transfiere hasta cumplir su sanción")
       await this.assertRoom(tx, to.st.id, to.config)
       await tx.update(s.rosters).set({ leftAt: new Date(), status: "baja", captain: false }).where(eq(s.rosters.id, rosterId))

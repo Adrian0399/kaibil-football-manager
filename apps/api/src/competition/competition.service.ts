@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common"
+import { localToday } from "../common/local-date"
 import { and, asc, desc, eq, gt, inArray, isNull, max, sql } from "drizzle-orm"
 import type { z } from "zod"
 import { schema as s, type Database } from "@kaibil/db"
@@ -321,7 +322,7 @@ export class CompetitionService {
       const relegated = ctx.config.promotion.relegated ? table.rows.slice(-ctx.config.promotion.relegated).map((r) => r.team) : []
       const [league] = await tx.select().from(s.leagues).where(eq(s.leagues.id, ctx.season.leagueId))
       const [target] = league!.relegatesTo ? await tx.select({ id: s.leagues.id, name: s.leagues.name }).from(s.leagues).where(eq(s.leagues.id, league!.relegatesTo)) : []
-      await tx.update(s.seasons).set({ status: "cerrada", championId, runnerUpId, thirdId, endDate: new Date().toISOString().slice(0, 10) }).where(eq(s.seasons.id, seasonId))
+      await tx.update(s.seasons).set({ status: "cerrada", championId, runnerUpId, thirdId, endDate: await localToday(tx) }).where(eq(s.seasons.id, seasonId))
       await tx.insert(s.standingsSnapshots).values({ seasonId, round: 0, rows: table.rows }).onConflictDoUpdate({ target: [s.standingsSnapshots.seasonId, s.standingsSnapshots.round], set: { rows: table.rows } })
       const champion = ctx.teams.find((t) => t.id === championId)
       const staff = await tx.select({ userId: s.teamStaff.userId }).from(s.teamStaff).where(inArray(s.teamStaff.teamId, ctx.teams.map((t) => t.teamId)))
