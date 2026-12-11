@@ -9,7 +9,7 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "demo:seed": "tsx --env-file-if-exists=.env scripts/demo-seed.ts"
+    "seed:tkt": "tsx --env-file-if-exists=.env scripts/seed-tkt.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1166.0",

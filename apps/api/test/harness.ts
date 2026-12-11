@@ -10,7 +10,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { loadEnv } from "../src/env"
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://kaibil:kaibil@localhost:5433/kaibil"
+const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://kaibil:kaibil@localhost:5433/postgres"
 export const WEB = "http://localhost:3000"
 
 export type Harness = Awaited<ReturnType<typeof startHarness>>

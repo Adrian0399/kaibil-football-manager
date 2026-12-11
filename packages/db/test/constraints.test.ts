@@ -9,7 +9,7 @@ import { runMigrations } from "../src/migrate"
  * Pruebas contra PostgreSQL real: cada corrida crea una base desechable, aplica las migraciones y la borra.
  * Requiere TEST_DATABASE_URL (o la base de desarrollo de infra/compose/dev.yml).
  */
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://kaibil:kaibil@localhost:5433/kaibil"
+const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://kaibil:kaibil@localhost:5433/postgres"
 const dbName = `kaibil_test_${Date.now()}`
 const url = ADMIN_URL.replace(/\/[^/]+$/, `/${dbName}`)
 let db: Database

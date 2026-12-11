@@ -12,3 +12,6 @@ coverage/
 .env.*
 !.env.example
 infra/instances/**/secrets*
+
+# Archivos subidos en desarrollo (STORAGE_DIR por defecto)
+apps/api/storage/

@@ -7,13 +7,13 @@ services:
     environment:
       POSTGRES_USER: kaibil
       POSTGRES_PASSWORD: kaibil
-      POSTGRES_DB: kaibil
+      POSTGRES_DB: Football-TKT
     ports:
       - "5433:5432"
     volumes:
       - db:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kaibil -d kaibil"]
+      test: ["CMD-SHELL", "pg_isready -U kaibil -d Football-TKT"]
       interval: 2s
       timeout: 3s
       retries: 20
