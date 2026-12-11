@@ -64,7 +64,7 @@ function RescheduleSheet({ match, season }: { match: MatchDetail; season: Season
   const refs = useApi<Page<UserRow>>(["users", "arbitro"], open ? "/users?role=arbitro" : null)
   const [date, setDate] = useState(match.date ?? "")
   const [time, setTime] = useState(match.time ?? "")
-  const [fieldId, setFieldId] = useState("")
+  const [fieldId, setFieldId] = useState(match.fieldId ?? "")
   const [refereeId, setRefereeId] = useState(match.referees.find((r) => r.role === "central")?.userId ?? "")
   const [reason, setReason] = useState("")
   const [warnings, setWarnings] = useState<string[]>([])

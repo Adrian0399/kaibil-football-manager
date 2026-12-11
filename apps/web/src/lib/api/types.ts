@@ -53,6 +53,7 @@ export type League = {
   logoUrl: string | null
   active: boolean
   currentSeason: { id: string; name: string; status: SeasonStatus; startDate: string } | null
+  lastClosedSeason?: { id: string; name: string; status: SeasonStatus; startDate: string; endDate: string | null } | null
   seasons?: { id: string; name: string; status: SeasonStatus; startDate: string; championId: string | null }[]
 }
 
@@ -106,6 +107,7 @@ export type MatchDetail = {
   version: number
   date: string | null
   time: string | null
+  fieldId: string | null
   field: string | null
   venue: string | null
   venueId: string | null

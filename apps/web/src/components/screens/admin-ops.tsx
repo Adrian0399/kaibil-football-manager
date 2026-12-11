@@ -23,7 +23,11 @@ import { Query, RequireAuth, ScreenHeader } from "./shell"
 /** Temporadas abiertas (una por liga) para filtrar disciplina y pagos. */
 function useSeasonFilter() {
   const leagues = useApi<League[]>(["leagues"], "/leagues")
-  const seasons = (leagues.data ?? []).filter((l) => l.currentSeason).map((l) => ({ id: l.currentSeason!.id, label: `${l.name} · ${l.currentSeason!.name}` }))
+  // Temporadas en juego primero; después las cerradas (historial de cobros y sanciones)
+  const seasons = [
+    ...(leagues.data ?? []).filter((l) => l.currentSeason).map((l) => ({ id: l.currentSeason!.id, label: `${l.name} · ${l.currentSeason!.name}` })),
+    ...(leagues.data ?? []).filter((l) => l.lastClosedSeason).map((l) => ({ id: l.lastClosedSeason!.id, label: `${l.name} · ${l.lastClosedSeason!.name} (cerrada)` })),
+  ]
   const [picked, setPicked] = useState<string | null>(null)
   const seasonId = picked ?? seasons[0]?.id ?? null
   return { seasons, seasonId, setSeasonId: setPicked, loading: leagues.isLoading }
@@ -168,7 +172,7 @@ function SanctionSheet({ seasonId, open, onOpenChange }: { seasonId: string; ope
   const [pick, setPick] = useState<{ id: string; name: string } | null>(null)
   const [games, setGames] = useState(1)
   const [reason, setReason] = useState("")
-  const found = useApi<{ id: string; name: string; teams: string[] }[]>(["players", q], open && q.trim().length >= 2 ? `/players?q=${encodeURIComponent(q.trim())}` : null)
+  const found = useApi<{ id: string; name: string; teams: string[] }[]>(["players", q, seasonId], open && q.trim().length >= 2 ? `/players?q=${encodeURIComponent(q.trim())}&seasonId=${seasonId}` : null)
   const close = () => {
     onOpenChange(false)
     setQ("")

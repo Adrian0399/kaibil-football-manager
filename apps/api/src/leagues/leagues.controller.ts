@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Inject, Injectable, Param, Patch, Post } from "@nestjs/common"
-import { and, asc, eq, inArray, ne } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, ne } from "drizzle-orm"
 import { z } from "zod"
 import { schema as s, type Database } from "@kaibil/db"
 import { LeagueInput, LeaguePatch, TeamInput } from "@kaibil/contracts"
@@ -34,7 +34,20 @@ export class LeaguesService {
           .from(s.seasons)
           .where(and(inArray(s.seasons.leagueId, ids), ne(s.seasons.status, "cerrada")))
       : []
-    return leagues.map((l) => ({ ...l, logoUrl: l.logoFileId ? `/files/${l.logoFileId}` : null, currentSeason: seasons.find((x) => x.leagueId === l.id) ?? null }))
+    // Última temporada cerrada de cada liga: para historial (pagos, disciplina) y el campeón vigente
+    const closed = ids.length
+      ? await this.db
+          .select({ id: s.seasons.id, leagueId: s.seasons.leagueId, name: s.seasons.name, status: s.seasons.status, startDate: s.seasons.startDate, endDate: s.seasons.endDate })
+          .from(s.seasons)
+          .where(and(inArray(s.seasons.leagueId, ids), eq(s.seasons.status, "cerrada")))
+          .orderBy(desc(s.seasons.startDate))
+      : []
+    return leagues.map((l) => ({
+      ...l,
+      logoUrl: l.logoFileId ? `/files/${l.logoFileId}` : null,
+      currentSeason: seasons.find((x) => x.leagueId === l.id) ?? null,
+      lastClosedSeason: closed.find((x) => x.leagueId === l.id) ?? null,
+    }))
   }
 
   async get(id: string, includeInactive: boolean) {

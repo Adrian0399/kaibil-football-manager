@@ -301,11 +301,13 @@ export class TeamsService {
   // ---------------------------------------------------------------- jugadores
 
   /** Búsqueda para agregar al plantel: solo con cuenta. */
-  search(q: string) {
+  /** Busca jugadores con cuenta. Con `seasonId`, solo los inscritos (vigentes) en esa temporada. */
+  search(q: string, seasonId?: string) {
+    const inSeason = seasonId ? sql`exists (select 1 from ${s.rosters} r where r.player_id = ${s.players.id} and r.season_id = ${seasonId} and r.left_at is null)` : undefined
     return this.db
       .select({ id: s.players.id, name: s.players.name, position: s.players.position, photoFileId: s.players.photoFileId, teams: sql<string[]>`coalesce((select array_agg(t.name) from ${s.rosters} r join ${s.seasonTeams} st on st.id = r.season_team_id join ${s.teams} t on t.id = st.team_id where r.player_id = ${s.players}.id and r.left_at is null), '{}')` })
       .from(s.players)
-      .where(and(isNotNull(s.players.userId), ilike(s.players.name, `%${q}%`)))
+      .where(and(isNotNull(s.players.userId), ilike(s.players.name, `%${q}%`), inSeason))
       .orderBy(asc(s.players.name))
       .limit(20)
   }
@@ -463,8 +465,8 @@ export class TeamsController {
 
   @Roles("admin", "dt", "delegado")
   @Get("players")
-  search(@Query("q") q: string) {
-    return this.teams.search(parse(z.string().trim().min(2).max(60), q))
+  search(@Query("q") q: string, @Query("seasonId") seasonId?: string) {
+    return this.teams.search(parse(z.string().trim().min(2).max(60), q), seasonId === undefined ? undefined : parse(Id, seasonId))
   }
 
   @Public()

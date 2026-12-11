@@ -218,6 +218,11 @@ function Accounts() {
               </TableBody>
             </Table>
             {page.items.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">Nadie coincide con la búsqueda.</p>}
+            {page.nextCursor && (
+              <p className="border-t px-4 py-3 text-sm text-muted-foreground">
+                Se muestran los primeros {page.items.length}. Escribe el nombre completo, el correo o el teléfono, o filtra por rol, para encontrar a alguien más.
+              </p>
+            )}
           </div>
         )}
       </Query>

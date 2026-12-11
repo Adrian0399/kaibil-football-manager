@@ -166,6 +166,9 @@ describe("transferencias y plazos", () => {
     expect((await dt.del(`/rosters/${pedro.id}`)).status).toBe(204) // pendiente: se puede quitar
     const players = (await dt.get("/players?q=juan")).body
     expect(players[0].teams).toEqual(expect.arrayContaining(["Pumas", "Leones"]))
+    // Filtrado por temporada (sanciones): solo los inscritos en ella
+    expect((await dt.get("/players?q=juan&seasonId=01a00000-0000-7000-8000-000000000000")).body).toEqual([])
+    expect((await dt.get("/players?q=juan&seasonId=no-es-uuid")).status).toBe(400)
     expect((await dt.post(`/season-teams/${st.tigres}/roster`, { playerId: players[0].id, number: 9 })).body.error.code).toBe("fuera_de_plazo")
     expect((await dt.post("/invites", { name: "Tardío", contact: "8199990000", role: "jugador", teamId: ids.tigres, number: 50 })).body.error.code).toBe("fuera_de_plazo")
   })
