@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useState } from "react"
 import { BellIcon, CalendarCheckIcon, CheckIcon, CircleIcon, ClipboardListIcon, GavelIcon, IdCardIcon, ListChecksIcon, MapPinIcon, PlusIcon, RadioIcon, ShieldCheckIcon, UserPlusIcon, WifiOffIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -167,6 +168,35 @@ function RefereeHome({ name, today }: { name: string; today: string }) {
   )
 }
 
+/** Un chip por equipo del DT (cada uno pide su nombre; la consulta se comparte con la ficha del equipo). */
+function TeamChip({ teamId, on, onClick }: { teamId: string; on: boolean; onClick: () => void }) {
+  const team = useApi<TeamDetail>(["team", teamId], `/teams/${teamId}`)
+  const current = team.data?.seasons.find((s) => s.seasonStatus !== "cerrada" && s.status === "inscrito")
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn("rounded-full px-3 py-1.5 text-left text-sm ring-1 ring-foreground/15", on ? "bg-foreground text-background" : "hover:bg-muted")}>
+      <span className="font-semibold">{team.data?.name ?? "…"}</span>
+      {current && <span className={cn("ml-1 text-xs", on ? "opacity-80" : "text-muted-foreground")}>· {current.league}</span>}
+    </button>
+  )
+}
+
+/** DT con varios equipos (en la misma liga o en ligas distintas): elige cuál ver. */
+function CoachTeams({ name, teamIds }: { name: string; teamIds: string[] }) {
+  const [teamId, setTeamId] = useState(teamIds[0]!)
+  return (
+    <>
+      {teamIds.length > 1 && (
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Tus equipos">
+          {teamIds.map((id) => (
+            <TeamChip key={id} teamId={id} on={id === teamId} onClick={() => setTeamId(id)} />
+          ))}
+        </div>
+      )}
+      <CoachHome key={teamId} name={name} teamId={teamId} />
+    </>
+  )
+}
+
 function CoachHome({ name, teamId }: { name: string; teamId: string }) {
   const now = useNow(30_000)
   const team = useApi<TeamDetail>(["team", teamId], `/teams/${teamId}`)
@@ -207,13 +237,22 @@ function CoachHome({ name, teamId }: { name: string; teamId: string }) {
           <div className="space-y-6">
             <Section title="Pendientes">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Link href={`/equipos/${teamId}?tab=alineacion`} className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 hover:ring-brand">
-                  <ListChecksIcon className="size-6 text-brand" />
-                  <span>
-                    <span className="block font-semibold">Armar alineación</span>
-                    <span className="text-sm text-muted-foreground">Del próximo partido</span>
-                  </span>
-                </Link>
+                {next ? (
+                  <Link href={`/equipos/${teamId}?tab=alineacion`} className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 hover:ring-brand">
+                    <ListChecksIcon className="size-6 text-brand" />
+                    <span>
+                      <span className="block font-semibold">Armar alineación</span>
+                      <span className="text-sm text-muted-foreground">
+                        {next.home.name} vs {next.away.name}, {formatDate(next.date)}
+                      </span>
+                    </span>
+                  </Link>
+                ) : (
+                  <div className="flex items-center gap-3 rounded-2xl bg-muted/40 p-4 text-sm text-muted-foreground">
+                    <ListChecksIcon className="size-6" />
+                    Sin partidos próximos en esta temporada.
+                  </div>
+                )}
                 <Link href={`/equipos/${teamId}?tab=plantel&invitar=1`} className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 hover:ring-brand">
                   <UserPlusIcon className="size-6 text-brand" />
                   <span>
@@ -290,7 +329,7 @@ function Home() {
   if (!user || !today) return null
   const first = user.name.split(" ")[0]!
   if (role === "arbitro" || role === "asistente") return <RefereeHome name={user.name} today={today} />
-  if ((role === "dt" || role === "delegado") && user.teamIds[0]) return <CoachHome name={first} teamId={user.teamIds[0]} />
+  if ((role === "dt" || role === "delegado") && user.teamIds[0]) return <CoachTeams name={first} teamIds={user.teamIds} />
   if (role === "jugador" && user.playerId) return <PlayerHome name={first} playerId={user.playerId} />
   if (role === "admin") return <AdminHome name={first} today={today} />
   return (

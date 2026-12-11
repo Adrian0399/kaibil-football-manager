@@ -39,7 +39,8 @@ function navFor(role: Role | "publico", envivo: boolean, user: { teamIds: string
   const home: NavItem = role === "publico" ? { href: "/", label: "Inicio", icon: HouseIcon } : { href: "/inicio", label: "Inicio", icon: HouseIcon }
   const base: NavItem[] = [home, { href: "/ligas", label: "Ligas", icon: ListOrderedIcon }, ...(envivo ? [{ href: "/en-vivo", label: "En vivo", icon: RadioIcon, live: true }] : []), { href: "/calendario", label: "Calendario", icon: CalendarDaysIcon }]
   if (role === "admin") return [...base, { href: "/admin", label: "Administrar", icon: LayoutGridIcon }]
-  if ((role === "dt" || role === "delegado") && user?.teamIds[0]) return [...base, { href: `/equipos/${user.teamIds[0]}`, label: "Mi equipo", icon: ShirtIcon }]
+  if ((role === "dt" || role === "delegado") && user?.teamIds[0])
+    return [...base, user.teamIds.length > 1 ? { href: "/inicio?vista=equipos", label: "Mis equipos", icon: ShirtIcon } : { href: `/equipos/${user.teamIds[0]}`, label: "Mi equipo", icon: ShirtIcon }]
   if (role === "jugador" && user?.playerId) return [...base, { href: `/jugadores/${user.playerId}`, label: "Mi ficha", icon: UserRoundIcon }]
   if (role === "publico") return [...base, { href: "/sedes", label: "Sedes", icon: MapPinIcon }]
   return base
@@ -168,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="ml-4 hidden flex-1 items-center gap-1 md:flex" aria-label="Principal">
             {nav.map((n) => (
               <Link
-                key={n.href}
+                key={n.label}
                 href={n.href}
                 aria-current={isActive(pathname, n.href) ? "page" : undefined}
                 className={cn("relative rounded-md px-3 py-1.5 text-sm", isActive(pathname, n.href) ? "bg-white/15 font-semibold" : "text-white/75 hover:bg-white/10 hover:text-white")}
@@ -210,7 +211,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {nav.slice(0, 5).map(({ href, label, icon: Icon, live: isLiveItem }) => {
             const on = isActive(pathname, href)
             return (
-              <Link key={href} href={href} aria-current={on ? "page" : undefined} className={cn("relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px]", on ? "font-semibold text-brand" : "text-muted-foreground")}>
+              <Link key={label} href={href} aria-current={on ? "page" : undefined} className={cn("relative flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px]", on ? "font-semibold text-brand" : "text-muted-foreground")}>
                 <Icon className="size-5" />
                 {label}
                 {isLiveItem && anyLive && <span className="absolute top-1 right-[28%] size-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />}

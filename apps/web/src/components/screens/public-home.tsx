@@ -10,17 +10,40 @@ import { isClosed, isLive, toTeam, uiStatus, useApi, useInstance, useSession } f
 import type { League, MatchListItem, Standings } from "@/lib/api/types"
 import { clockLabel, Empty, MatchList, Section, useNow, useToday } from "./common"
 
+type Champion = { seasonId: string; season: string; champion: string; short: string; primaryColor: string; secondaryColor: string }
+const seasonState: Partial<Record<string, string>> = { inscripciones: "Inscripciones abiertas", calendario_borrador: "Calendario en preparación", borrador: "Temporada en preparación" }
+
 function LeagueTop({ league }: { league: League }) {
   const s = league.currentSeason
   const t = useApi<Standings>(["standings", s?.id], s ? `/seasons/${s.id}/standings` : null)
+  // Sin tabla en curso (temporada terminada o por empezar): el último campeón
+  const noTable = !!t.data && !t.data.rows.some((r) => r.pj > 0)
+  const champs = useApi<Champion[]>(["champions", league.id], !s || noTable ? `/leagues/${league.id}/champions` : null)
+  const last = champs.data?.at(0)
   return (
     <Link href={`/ligas/${league.id}`} className="space-y-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 hover:ring-brand">
       <div className="flex items-center gap-2">
         <ModalityBadge modality={league.modality} />
         <span className="font-display text-2xl font-extrabold">{league.name}</span>
       </div>
+      {(!s || noTable) && (
+        <div className="space-y-1 text-sm">
+          {s && seasonState[s.status] && (
+            <p className="font-medium">
+              {seasonState[s.status]} · {s.name}
+            </p>
+          )}
+          {last ? (
+            <p className="flex items-center gap-2 text-muted-foreground">
+              <span aria-hidden>🏆</span> Campeón {last.season}: <TeamBadge team={{ id: last.seasonId, name: last.champion, short: last.short, primary: last.primaryColor, secondary: last.secondaryColor }} size="sm" />
+            </p>
+          ) : (
+            !s && <p className="text-muted-foreground">Sin temporada activa.</p>
+          )}
+        </div>
+      )}
       <ol className="space-y-1.5">
-        {(t.data?.rows ?? []).slice(0, 3).map((r) => (
+        {(noTable ? [] : (t.data?.rows ?? [])).slice(0, 3).map((r) => (
           <li key={r.teamId} className="flex items-center gap-2 text-sm">
             <span className="font-display w-5 text-lg font-black text-muted-foreground">{r.position}</span>
             <span className="flex-1">

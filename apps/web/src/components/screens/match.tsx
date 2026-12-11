@@ -52,7 +52,7 @@ export function timelineOf(m: MatchDetail) {
   return [...m.events]
     .filter((e) => e.type !== "mvp" && e.type !== "azul")
     .sort((a, b) => (a.minute ?? 999) - (b.minute ?? 999))
-    .map((e) => ({ minute: e.minute ?? 0, type: e.type as "gol", side: e.seasonTeamId === m.homeId ? ("local" as const) : ("visita" as const), player: short(e.player), related: undefined }))
+    .map((e) => ({ minute: e.minute ?? null, type: e.type as "gol", side: e.seasonTeamId === m.homeId ? ("local" as const) : ("visita" as const), player: short(e.player), related: undefined }))
 }
 
 // ---------------------------------------------------------------- programar (admin)

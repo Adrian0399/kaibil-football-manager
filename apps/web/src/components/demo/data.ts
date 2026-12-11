@@ -224,7 +224,8 @@ export const occupancy = {
 export type MatchEventType = "gol" | "autogol" | "penal" | "amarilla" | "roja" | "azul" | "cambio" | "medio-tiempo"
 
 export type TimelineEvent = {
-  minute: number
+  /** null: capturado al final, sin minuto */
+  minute: number | null
   type: MatchEventType
   side: "local" | "visita"
   player?: string

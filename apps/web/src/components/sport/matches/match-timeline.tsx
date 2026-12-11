@@ -77,7 +77,7 @@ export function MatchTimeline({ events }: { events: TimelineEvent[] }) {
                 isGoal ? "bg-brand text-brand-contrast" : "bg-muted text-foreground",
               )}
             >
-              {e.minute}&apos;
+              {e.minute !== null ? <>{e.minute}&apos;</> : <span aria-label="Sin minuto">–</span>}
             </span>
           </li>
         )

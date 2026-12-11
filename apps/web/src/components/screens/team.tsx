@@ -3,7 +3,7 @@
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useState } from "react"
-import { CheckIcon, CrownIcon, ShieldCheckIcon, Trash2Icon, UserPlusIcon } from "lucide-react"
+import { CheckIcon, CrownIcon, HeartPulseIcon, ShieldCheckIcon, Trash2Icon, UserPlusIcon } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -334,7 +334,7 @@ export function TeamScreen() {
                                 <PlayerRow player={{ id: p.playerId, name: p.name, number: p.number, position: (p.position ?? "MED") as "MED", status: p.status === "baja" ? "activo" : p.status, goals: 0, yellow: 0, red: 0, captain: p.captain }} />
                               </Link>
                               {manage && (
-                                <div className="mr-2 flex gap-1">
+                                <div className="mr-1 flex shrink-0 gap-0.5 sm:mr-2 sm:gap-1">
                                   {role === "admin" && p.status === "pendiente" && (
                                     <Button variant="ghost" size="icon-sm" aria-label={`Validar a ${p.name}`} title="Validar registro" onClick={() => act(() => api(`/rosters/${p.id}/validate`, { method: "POST" }), { success: `${p.name} ya puede jugar`, invalidate: inv })}>
                                       <ShieldCheckIcon />
@@ -346,8 +346,16 @@ export function TeamScreen() {
                                     </Button>
                                   )}
                                   {(p.status === "activo" || p.status === "lesionado") && (
-                                    <Button variant="ghost" size="sm" onClick={() => act(() => api(`/rosters/${p.id}`, { method: "PATCH", body: { status: p.status === "activo" ? "lesionado" : "activo" } }), { invalidate: inv })}>
-                                      {p.status === "activo" ? "Lesionado" : "Recuperado"}
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      aria-label={p.status === "activo" ? `Marcar lesionado a ${p.name}` : `Dar de alta a ${p.name}`}
+                                      title={p.status === "activo" ? "Lesionado" : "Recuperado"}
+                                      onClick={() => act(() => api(`/rosters/${p.id}`, { method: "PATCH", body: { status: p.status === "activo" ? "lesionado" : "activo" } }), { invalidate: inv })}
+                                    >
+                                      {/* En celular solo el ícono: así el nombre del jugador cabe completo */}
+                                      <HeartPulseIcon />
+                                      <span className="hidden sm:inline">{p.status === "activo" ? "Lesionado" : "Recuperado"}</span>
                                     </Button>
                                   )}
                                   <Button variant="ghost" size="icon-sm" aria-label={`Dar de baja a ${p.name}`} onClick={() => confirm(`¿Dar de baja a ${p.name}?`) && act(() => api(`/rosters/${p.id}`, { method: "DELETE" }), { success: `${p.name} dado de baja`, invalidate: inv })}>

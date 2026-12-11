@@ -25,8 +25,9 @@ export function PlayerRow({ player, className }: { player: RosterPlayer; classNa
       </span>
       <Initials name={player.name} />
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 truncate font-medium">
-          {player.name}
+        {/* Nombre completo en hasta dos líneas: los nombres con dos apellidos no caben en una en celular */}
+        <p className="flex items-center gap-1.5 font-medium">
+          <span className="line-clamp-2 leading-tight">{player.name}</span>
           {player.captain && (
             <span className="rounded-sm bg-pop px-1 text-[10px] font-bold text-pop-contrast" title="Capitán">
               C
