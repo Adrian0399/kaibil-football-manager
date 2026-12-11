@@ -7,6 +7,21 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${process.env.API_URL ?? "http://localhost:4000"}/:path*` }]
   },
+  // Encabezados de seguridad para todas las páginas. HSTS lo pone Caddy, que es quien sirve HTTPS.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // La cámara se usa para la foto del registro; nada más
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ]
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
