@@ -73,7 +73,7 @@ export type Standings = { seasonId: string; round: number | null; lastRound: num
 export type RankRow = { playerId: string; name: string; photoUrl: string | null; team: TeamRef | undefined; value: number }
 export type Stats = { scorers: RankRow[]; assists: RankRow[]; yellow: RankRow[]; red: RankRow[]; mvp: RankRow[]; fairPlay: { team: TeamRef; yellow: number; red: number; blue: number; points: number }[] }
 
-export type SeriesGame = { id: string; seriesId: string; game: number; homeId: string; awayId: string; homeGoals: number; awayGoals: number; homePens: number | null; awayPens: number | null; status: ApiMatchStatus; startsAt: string | null }
+export type SeriesGame = { id: string; seriesId: string; game: number; homeId: string; awayId: string; homeGoals: number; awayGoals: number; homePens: number | null; awayPens: number | null; status: ApiMatchStatus; startsAt: string | null; date: string | null; time: string | null; field: string | null }
 export type Bracket = {
   config: SeasonConfig["playoffs"]
   champion: TeamRef | null

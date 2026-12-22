@@ -180,6 +180,7 @@ function PlayoffsTab({ season }: { season: Season }) {
             </p>
             <div className="rounded-2xl bg-muted/35 p-4">
               <Bracket
+                champion={b.champion?.name}
                 rounds={b.phases
                   .filter((p) => p.phase !== "tercer_lugar")
                   .map((p) => ({
@@ -187,7 +188,9 @@ function PlayoffsTab({ season }: { season: Season }) {
                     matches: p.series.map((x) => {
                       const last = x.games.filter((g) => isClosed(g.status)).at(-1)
                       const homeIsBetter = !last || last.homeId === x.better.id
+                      const next = x.games.find((g) => !isClosed(g.status))
                       return {
+                        when: next ? (next.date ? `${formatDate(next.date)}, ${next.time}` : "Fecha por definir") : undefined,
                         home: toTeam(x.better),
                         away: toTeam(x.worse),
                         homeSeed: x.slot * 2 + 1,
@@ -201,7 +204,7 @@ function PlayoffsTab({ season }: { season: Season }) {
             {b.phases.map((p) => (
               <Section key={p.phase} title={p.name}>
                 <MatchList
-                  matches={p.series.flatMap((x) => x.games.map((g) => ({ id: g.id, home: g.homeId === x.better.id ? x.better : x.worse, away: g.homeId === x.better.id ? x.worse : x.better, homeGoals: g.homeGoals, awayGoals: g.awayGoals, status: g.status, time: null, field: null })))}
+                  matches={p.series.flatMap((x) => x.games.map((g) => ({ id: g.id, home: g.homeId === x.better.id ? x.better : x.worse, away: g.homeId === x.better.id ? x.worse : x.better, homeGoals: g.homeGoals, awayGoals: g.awayGoals, status: g.status, date: g.date, time: g.time, field: g.field })))}
                 />
               </Section>
             ))}

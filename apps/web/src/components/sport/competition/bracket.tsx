@@ -52,7 +52,7 @@ export function Bracket({ rounds, champion }: { rounds: { round: string; matches
                   >
                     <TeamLine m={m} side="home" />
                     <TeamLine m={m} side="away" />
-                    {pending && <p className="bg-brand-soft px-2.5 py-1 text-xs font-medium">Sábado 28 de noviembre, 18:00</p>}
+                    {pending && m.when && <p className="bg-brand-soft px-2.5 py-1 text-xs font-medium">{m.when}</p>}
                   </div>
                 )
               })}

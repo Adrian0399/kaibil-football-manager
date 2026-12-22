@@ -113,6 +113,10 @@ describe("temporada completa con liguilla (4 equipos, penales, tercer lugar)", (
     expect((await admin.req("PATCH", `/matches/${game}/schedule`, { ...slot, time: "09:00" })).body.error.code).toBe("falta_motivo")
     expect((await admin.req("PATCH", `/matches/${game}/schedule`, { ...slot, time: "09:00", reason: "Cambio por lluvia" })).status).toBe(200)
     expect((await anon.get(`/matches/${game}`)).body.status).toBe("reprogramado")
+    // El cuadro trae fecha, hora y cancha de cada partido (la lista de la liguilla las muestra)
+    const programmed = (await anon.get(`/seasons/${x.seasonId}/playoffs`)).body.phases[0].series[0].games[0]
+    expect(programmed).toMatchObject({ date: "2027-06-05", time: "09:00" })
+    expect(programmed.field).toEqual(expect.any(String))
     await play(game, 3, 1)
     expect((await admin.post(`/seasons/${x.seasonId}/playoffs/advance`)).body).toMatchObject({ done: false, message: "Aún hay series sin decidir" })
     await play(semis.series[1].games[0].id, 1, 1, [3, 4])

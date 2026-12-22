@@ -17,6 +17,9 @@ const CLOSED = ["validado", "forfeit"] as const
 const LIVE = ["en_vivo", "medio_tiempo", "finalizado"] as const
 const PHASE_BY_SIZE: Record<number, Phase> = { 16: "octavos", 8: "cuartos", 4: "semi", 2: "final" }
 const NEXT: Partial<Record<Phase, Phase>> = { octavos: "cuartos", cuartos: "semi", semi: "final" }
+/** Fecha y hora en la zona de la instancia, igual que en /matches y /seasons/:id/rounds */
+const localDate = sql<string | null>`to_char(${s.matches.startsAt} at time zone (select timezone from instance_config limit 1), 'YYYY-MM-DD')`
+const localTime = sql<string | null>`to_char(${s.matches.startsAt} at time zone (select timezone from instance_config limit 1), 'HH24:MI')`
 const PHASE_NAME: Record<Phase, string> = { regular: "Fase regular", octavos: "Octavos de final", cuartos: "Cuartos de final", semi: "Semifinales", tercer_lugar: "Tercer lugar", final: "Final" }
 /** Puntos de fair play por tarjeta (menos es mejor) */
 const FAIRPLAY = { amarilla: 1, azul: 1, roja: 3 } as const
@@ -206,8 +209,9 @@ export class CompetitionService {
     const series = await db.select().from(s.playoffSeries).where(eq(s.playoffSeries.seasonId, seasonId)).orderBy(asc(s.playoffSeries.slot))
     const games = series.length
       ? await db
-          .select({ id: s.matches.id, seriesId: s.matches.seriesId, game: s.matches.seriesGame, homeId: s.matches.homeId, awayId: s.matches.awayId, homeGoals: s.matches.homeGoals, awayGoals: s.matches.awayGoals, homePens: s.matches.homePens, awayPens: s.matches.awayPens, status: s.matches.status, startsAt: s.matches.startsAt })
+          .select({ id: s.matches.id, seriesId: s.matches.seriesId, game: s.matches.seriesGame, homeId: s.matches.homeId, awayId: s.matches.awayId, homeGoals: s.matches.homeGoals, awayGoals: s.matches.awayGoals, homePens: s.matches.homePens, awayPens: s.matches.awayPens, status: s.matches.status, startsAt: s.matches.startsAt, date: localDate, time: localTime, field: s.fields.name })
           .from(s.matches)
+          .leftJoin(s.fields, eq(s.fields.id, s.matches.fieldId))
           .where(inArray(s.matches.seriesId, series.map((x) => x.id)))
           .orderBy(asc(s.matches.seriesGame))
       : []

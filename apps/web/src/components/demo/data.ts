@@ -254,6 +254,8 @@ export type BracketMatch = {
   awayPens?: number
   homeSeed: number
   awaySeed: number
+  /** Cuándo se juega el partido pendiente (p. ej. "Domingo 20 de diciembre, 08:00") */
+  when?: string
 }
 
 export const bracket: { round: string; matches: BracketMatch[] }[] = [
@@ -275,7 +277,7 @@ export const bracket: { round: string; matches: BracketMatch[] }[] = [
   },
   {
     round: "Final",
-    matches: [{ home: teams.tigres, away: teams.leones, homeSeed: 1, awaySeed: 2 }],
+    matches: [{ home: teams.tigres, away: teams.leones, homeSeed: 1, awaySeed: 2, when: "Sábado 28 de noviembre, 18:00" }],
   },
 ]
 
