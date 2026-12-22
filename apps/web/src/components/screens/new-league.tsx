@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useQueryClient } from "@tanstack/react-query"
 import { useState, type ReactNode } from "react"
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, MapPinIcon, PlusIcon, Trash2Icon } from "lucide-react"
 import { toast } from "sonner"
@@ -495,6 +496,7 @@ function Wizard({ today, venues, leagues }: { today: string; venues: Venue[]; le
 /** Nueva temporada de una liga existente, con las reglas, horarios y equipos de la anterior (ROADMAP 10.1). */
 function NewSeason({ leagueId, fromId, today }: { leagueId: string; fromId: string; today: string }) {
   const router = useRouter()
+  const qc = useQueryClient()
   const [name, setName] = useState("")
   const [start, setStart] = useState(today)
   const [teams, setTeams] = useState(true)
@@ -516,6 +518,8 @@ function NewSeason({ leagueId, fromId, today }: { leagueId: string; fromId: stri
         onClick={async () => {
           try {
             await api(`/seasons/${fromId}/clone`, { body: { name: name.trim(), startDate: start, teams } })
+            // La liga en caché todavía apunta a la temporada cerrada
+            await Promise.all([qc.invalidateQueries({ queryKey: ["league", leagueId] }), qc.invalidateQueries({ queryKey: ["leagues"] })])
             toast.success("Temporada creada. Revisa equipos y genera el calendario.")
             router.push(`/ligas/${leagueId}?tab=temporada`)
           } catch (e) {
