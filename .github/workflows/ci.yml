@@ -1,9 +1,11 @@
 name: CI
 
+# Las pruebas son solo de DEV: no corren en qa ni en main
 on:
   push:
-    branches: [develop, qa, main]
+    branches: [develop]
   pull_request:
+    branches: [develop]
 
 concurrency:
   group: ci-${{ github.ref }}
