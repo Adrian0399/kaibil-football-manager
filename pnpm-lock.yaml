@@ -214,6 +214,9 @@ importers:
       jose:
         specifier: ^6.2.17
         version: 6.2.17
+      postgres:
+        specifier: ^4.1.0
+        version: 4.1.0
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -242,9 +245,6 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      postgres:
-        specifier: ^4.1.0
-        version: 4.1.0
       socket.io-client:
         specifier: ^4.8.4
         version: 4.8.4(supports-color@7.2.0)
