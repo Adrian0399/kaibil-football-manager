@@ -9,6 +9,8 @@
     "dev:web": "turbo run dev --filter=@kaibil/web",
     "test": "turbo run test",
     "db:up": "docker compose -f infra/compose/dev.yml up -d --wait",
+    "pasar:qa": "infra/scripts/pasar.sh qa",
+    "pasar:prod": "infra/scripts/pasar.sh prod",
     "qa:up": "infra/scripts/ambiente.sh subir qa",
     "qa:down": "infra/scripts/ambiente.sh bajar qa",
     "prod:up": "infra/scripts/ambiente.sh subir prod",
