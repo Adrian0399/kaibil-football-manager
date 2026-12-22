@@ -1,0 +1,19 @@
+# SITE_ADDRESS = dominio (HTTPS automático) o ":80" (HTTP, para probar en local)
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	@https protocol https
+	header @https Strict-Transport-Security "max-age=31536000"
+
+	# Solo PROD debe aparecer en buscadores
+	@pruebas expression `"{$APP_ENV}" != "prod"`
+	header @pruebas X-Robots-Tag "noindex, nofollow"
+
+	# La API (y el websocket en /api/socket.io) no conoce el prefijo /api
+	handle_path /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

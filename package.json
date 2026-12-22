@@ -9,6 +9,10 @@
     "dev:web": "turbo run dev --filter=@kaibil/web",
     "test": "turbo run test",
     "db:up": "docker compose -f infra/compose/dev.yml up -d --wait",
+    "qa:up": "infra/scripts/ambiente.sh subir qa",
+    "qa:down": "infra/scripts/ambiente.sh bajar qa",
+    "prod:up": "infra/scripts/ambiente.sh subir prod",
+    "prod:down": "infra/scripts/ambiente.sh bajar prod",
     "db:migrate": "pnpm --filter @kaibil/db db:migrate"
   },
   "devDependencies": {

@@ -1,0 +1,83 @@
+# Una instancia completa (QA o PROD). No se usa directo: ver infra/scripts/ambiente.sh
+# El nombre del proyecto (kaibil-qa, kaibil-prod) separa contenedores, redes y volúmenes.
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kaibil
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: kaibil
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kaibil -d kaibil"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    image: kaibil-api:${APP_ENV:?}
+    build:
+      context: ../..
+      dockerfile: infra/docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgres://kaibil:${POSTGRES_PASSWORD:?}@db:5432/kaibil
+      JWT_SECRET: ${JWT_SECRET:?}
+      OTP_SECRET: ${OTP_SECRET:?}
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      COOKIE_SECURE: ${COOKIE_SECURE:?}
+      API_BASE_PATH: /api
+      STORAGE_DRIVER: fs
+      STORAGE_DIR: /data
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  web:
+    image: kaibil-web:${APP_ENV:?}
+    build:
+      context: ../..
+      dockerfile: infra/docker/web.Dockerfile
+      args:
+        BRAND: ${BRAND:-rojo}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:?}
+      SITE_ADDRESS: ${SITE_ADDRESS:?}
+    ports:
+      - "${HTTP_PORT:?}:80"
+      - "${HTTPS_PORT:?}:443"
+    volumes:
+      - ../caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+volumes:
+  db:
+  storage:
+  caddy:

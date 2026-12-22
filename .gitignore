@@ -11,6 +11,7 @@ coverage/
 .env
 .env.*
 !.env.example
+!.env.*.example
 infra/instances/**/secrets*
 
 # Archivos subidos en desarrollo (STORAGE_DIR por defecto)

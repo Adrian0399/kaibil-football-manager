@@ -1,6 +1,9 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Solo en la imagen de Docker (infra/docker/web.Dockerfile): servidor mínimo con sus dependencias
+  ...(process.env.NEXT_OUTPUT === "standalone" && { output: "standalone" as const, outputFileTracingRoot: path.join(__dirname, "../../") }),
   // Paquetes del monorepo escritos en TypeScript
   transpilePackages: ["@kaibil/domain", "@kaibil/contracts"],
   // La API vive en /api, igual que en producción detrás de Caddy: mismas cookies y mismo origen

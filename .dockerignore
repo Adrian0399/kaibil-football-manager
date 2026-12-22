@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.DS_Store
+**/.env
+**/.env.*
+.git
+e2e
+apps/api/storage
+infra/env
+infra/instances
