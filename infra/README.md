@@ -5,7 +5,6 @@
 - `caddy/` proxy y HTTPS.
 - `env/` configuración de cada ambiente. Solo se versionan los `.example`.
 - `scripts/ambiente.sh` crea, sube y baja QA y PROD.
-- `scripts/pasar.sh` pasa los cambios de una rama a la siguiente.
 - `instances/` inventario de dueños (dominio, IP, versión, paquete). **Sin secretos.**
 
 ## Ambientes
@@ -20,14 +19,7 @@
 | Configuración | `apps/api/.env` | `infra/env/.env.qa` | `infra/env/.env.prod` |
 | Base de datos | `kaibil-dev-db-1` | `kaibil-qa-db-1` | `kaibil-prod-db-1` |
 
-Cada ambiente tiene su base, sus fotos y sus secretos. Los cambios avanzan `develop` → `qa` → `main`:
-
-```bash
-pnpm pasar:qa      # develop → qa
-pnpm pasar:prod    # qa → main, lo mismo que se probó en QA
-```
-
-Los archivos de prueba (`e2e/`, `test/`, `vitest.config.ts` y el CI) solo existen en `develop`; `pasar:qa` los quita. No uses pull requests ni `git merge` entre estas ramas: darían conflicto con esos archivos. Los arreglos se hacen siempre en `develop`, y se pasan solo con el CI en verde.
+Cada ambiente tiene su base, sus fotos y sus secretos. Los cambios avanzan `develop` → `qa` → `main`, con un pull request en cada paso. Las pruebas (CI) corren solo en `develop`: pasa a `qa` únicamente lo que esté en verde. Las imágenes de QA y PROD no llevan archivos de prueba.
 
 QA y PROD usan los archivos que tengas en el disco, no la rama remota: cambia de rama antes de levantarlos (el script avisa si no coincide).
 
