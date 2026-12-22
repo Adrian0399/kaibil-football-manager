@@ -19,7 +19,7 @@
 | Configuración | `apps/api/.env` | `infra/env/.env.qa` | `infra/env/.env.prod` |
 | Base de datos | `kaibil-dev-db-1` | `kaibil-qa-db-1` | `kaibil-prod-db-1` |
 
-Cada ambiente tiene su base, sus fotos y sus secretos. Los cambios avanzan `develop` → `qa` → `main`, con un pull request en cada paso. Las pruebas (CI) corren solo en `develop`: pasa a `qa` únicamente lo que esté en verde. Las imágenes de QA y PROD no llevan archivos de prueba.
+Cada ambiente tiene su base, sus fotos y sus secretos. Los cambios avanzan `develop` → `qa` → `main`, con un pull request en cada paso; el CI corre en las tres ramas.
 
 QA y PROD usan los archivos que tengas en el disco, no la rama remota: cambia de rama antes de levantarlos (el script avisa si no coincide).
 
