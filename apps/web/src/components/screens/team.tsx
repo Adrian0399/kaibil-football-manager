@@ -180,7 +180,7 @@ function LineupTab({ team, seasonTeamId, modality }: { team: TeamDetail; seasonT
 
   if (!next) return <Empty>No hay partidos próximos para armar la alineación.</Empty>
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_minmax(0,24rem)]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_minmax(0,24rem)]">
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Próximo partido: <strong>{next.home.name} vs {next.away.name}</strong>, {formatDate(next.date)} {next.time}.
@@ -395,7 +395,7 @@ function TeamMatches({ seasonTeamId }: { seasonTeamId: string }) {
   const done = mine.filter((m) => ["validado", "forfeit"].includes(m.status)).reverse()
   const next = mine.filter((m) => !["validado", "forfeit"].includes(m.status))
   return (
-    <div className="grid gap-8 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
       <Section title="Próximos">
         <MatchList matches={next} empty={<Empty>No quedan partidos.</Empty>} />
       </Section>

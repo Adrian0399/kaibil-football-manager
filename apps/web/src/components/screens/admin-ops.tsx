@@ -387,7 +387,7 @@ function TeamAccountPanel({ seasonTeamId, team }: { seasonTeamId: string; team: 
               </div>
             )}
             {charge.open ? (
-              <div className="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_7rem_auto]">
                 <Input placeholder="Concepto (p. ej. Multa por no presentarse)" value={charge.description} onChange={(e) => setCharge({ ...charge, description: e.target.value })} aria-label="Concepto" />
                 <Input type="number" min={1} placeholder="$" value={charge.amount} onChange={(e) => setCharge({ ...charge, amount: e.target.value })} aria-label="Monto en pesos" />
                 <Button
@@ -452,7 +452,7 @@ export function PaymentsScreen() {
                     onChange={setStatus}
                     label="Estado"
                   />
-                  <div className="grid gap-6 lg:grid-cols-[1fr_minmax(0,26rem)]">
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_minmax(0,26rem)]">
                     <ul className="divide-y self-start overflow-hidden rounded-2xl bg-card ring-1 ring-foreground/10">
                       {rows.length === 0 && <li className="p-6 text-center text-sm text-muted-foreground">Ningún equipo en este filtro.</li>}
                       {rows.map((r) => (

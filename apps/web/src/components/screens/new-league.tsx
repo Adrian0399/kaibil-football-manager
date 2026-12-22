@@ -248,7 +248,7 @@ function Wizard({ today, venues, leagues }: { today: string; venues: Venue[]; le
                 </Button>
               </div>
             </Field>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {d.teams.map((t, i) => {
                 const [p, s] = palette[i % palette.length]!
                 return (
@@ -267,7 +267,7 @@ function Wizard({ today, venues, leagues }: { today: string; venues: Venue[]; le
         {step === 2 && (
           <>
             <Field label="Formato">
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Chip on={!d.doubleRound} onClick={() => set("doubleRound", false)}>
                   Una vuelta
                 </Chip>
@@ -405,7 +405,7 @@ function Wizard({ today, venues, leagues }: { today: string; venues: Venue[]; le
             <Button variant="outline" size="sm" onClick={() => set("days", [...d.days, { weekday: 6, firstTime: "09:00", slotMinutes: 60, slots: 4, fields: [] }])}>
               <PlusIcon /> Otro día de juego
             </Button>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Primera jornada" htmlFor="nl-start" hint="Cada jornada es una semana.">
                 <Input id="nl-start" type="date" min={today} value={d.start} onChange={(e) => set("start", e.target.value)} />
               </Field>

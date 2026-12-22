@@ -67,7 +67,7 @@ function ProfileForm({ user }: { user: SessionUser }) {
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
       <div className="space-y-6">
         <Card title="Datos de la cuenta">
           <div className="flex items-center gap-4">
@@ -83,7 +83,7 @@ function ProfileForm({ user }: { user: SessionUser }) {
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="sr-only" onChange={(e) => e.target.files?.[0] && changePhoto(e.target.files[0])} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="pf-name">Nombre completo</Label>
               <Input id="pf-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-invalid={!!fields.name} />
@@ -104,7 +104,7 @@ function ProfileForm({ user }: { user: SessionUser }) {
 
         {p && (
           <Card title="Como jugador">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="pf-nick">Apodo</Label>
                 <Input id="pf-nick" value={nick ?? p.nickname ?? ""} onChange={(e) => setNick(e.target.value)} />

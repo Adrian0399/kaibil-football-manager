@@ -305,7 +305,7 @@ export function VenuesScreen() {
           ) : (
             <div className="space-y-8">
               {venues.length > 1 && <Chips options={venues.map((v) => ({ id: v.id, label: v.name }))} value={venue.id} onChange={setVenueId} label="Sede" />}
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div className="space-y-4">
                   <VenueCard venue={{ id: venue.id, name: venue.name, address: venue.address, hours: venue.hours, services: venue.services as never, mapsUrl: venue.mapsUrl, fields: venue.fields.map((f) => ({ id: f.id, name: f.name, surface: f.surface, modalities: f.modalities, lights: f.lights, roofed: f.roofed })) }} />
                   {admin && <Gallery venue={venue} />}

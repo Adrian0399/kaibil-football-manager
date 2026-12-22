@@ -86,7 +86,7 @@ function LiveConsole({ m, season, blue }: { m: MatchDetail; season: Season; blue
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_380px]">
       <section className="space-y-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 sm:p-6">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
           {[m.homeId, m.awayId].map((id, i) => {
@@ -264,7 +264,7 @@ function Console() {
         }
 
         const checkInGrid = (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {[
               ["home", m.homeId],
               ["away", m.awayId],

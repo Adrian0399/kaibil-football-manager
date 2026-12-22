@@ -43,7 +43,7 @@ export function Onboarding() {
           {steps.filter((s) => s.done).length} de {steps.length}
         </span>
       </div>
-      <ol className="grid gap-2 sm:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         {steps.map((s) => (
           <li key={s.label}>
             <Link href={s.href} className={cn("flex items-center gap-2 rounded-xl bg-card px-3 py-2.5 text-sm ring-1 ring-foreground/10 hover:ring-brand", s.done && "text-muted-foreground line-through")}>
@@ -101,7 +101,7 @@ function AdminHome({ name, today }: { name: string; today: string }) {
             {validate === 1 ? "1 jugador espera validación de su registro." : `${validate} jugadores esperan validación de su registro.`}
           </NoticeBar>
         )}
-        <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.4fr_1fr]">
           <Section title="Partidos de hoy" action={<Link href="/en-vivo" className="text-sm font-medium text-brand hover:underline">Ver en vivo</Link>}>
             <MatchList matches={matches} empty={<Empty>Hoy no hay partidos programados.</Empty>} />
           </Section>
@@ -144,7 +144,7 @@ function RefereeHome({ name, today, capturista }: { name: string; today: string;
           {todays.length === 0 ? (
             <Empty>{capturista ? "No hay partidos hoy." : "No tienes partidos asignados hoy."}</Empty>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {todays.map((m) => (
                 <article key={m.id} className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
                   <div className="flex items-center justify-between gap-2">
@@ -223,7 +223,7 @@ function CoachHome({ name, teamId }: { name: string; teamId: string }) {
             <NextMatchBanner home={toTeam(next.home)} away={toTeam(next.away)} day={formatDate(next.date)} time={next.time ?? ""} field={next.field ?? ""} countdown={countdown(next.date, next.time, now)} />
           </Link>
         )}
-        <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_1.3fr]">
           <Link href={`/equipos/${teamId}`} className="block space-y-3 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 hover:ring-brand">
             {team.data && <TeamBadge team={{ id: team.data.id, name: team.data.name, short: team.data.short, primary: team.data.primaryColor, secondary: team.data.secondaryColor }} size="lg" />}
             <p className="text-sm text-muted-foreground">{current?.league}</p>
@@ -242,7 +242,7 @@ function CoachHome({ name, teamId }: { name: string; teamId: string }) {
           </Link>
           <div className="space-y-6">
             <Section title="Pendientes">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {next ? (
                   <Link href={`/equipos/${teamId}?tab=alineacion`} className="flex items-center gap-3 rounded-2xl bg-card p-4 ring-1 ring-foreground/10 hover:ring-brand">
                     <ListChecksIcon className="size-6 text-brand" />
@@ -295,7 +295,7 @@ function PlayerHome({ name, playerId }: { name: string; playerId: string }) {
             <NextMatchBanner home={toTeam(next.home)} away={toTeam(next.away)} day={formatDate(next.date)} time={next.time ?? ""} field={next.field ?? ""} countdown={countdown(next.date, next.time, now)} />
           </Link>
         )}
-        <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1.3fr_1fr]">
           <Section title="Mi agenda" action={<span className="text-sm text-muted-foreground">Todas tus ligas</span>}>
             <MatchList matches={upcoming.slice(0, 6)} empty={<Empty>Sin partidos próximos.</Empty>} />
           </Section>
@@ -314,7 +314,7 @@ function PlayerHome({ name, playerId }: { name: string; playerId: string }) {
                 })}
               </div>
             </Section>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Button variant="outline" size="lg" render={<Link href={`/jugadores/${playerId}?tab=credencial`} />} nativeButton={false}>
                 <IdCardIcon /> Mi credencial
               </Button>

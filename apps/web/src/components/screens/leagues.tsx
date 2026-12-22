@@ -86,7 +86,7 @@ export function LeaguesScreen() {
       <Query q={q}>
         {(leagues) =>
           leagues.length ? (
-            <div className="grid gap-5 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               {leagues.map((l) => (
                 <LeagueCard key={l.id} league={l} />
               ))}
@@ -222,7 +222,7 @@ function StatsTab({ season }: { season: Season }) {
   return (
     <Query q={q}>
       {(st) => (
-        <div className="grid gap-8 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>{st.scorers.length ? <TopScorers scorers={st.scorers.slice(0, 10).map((x) => ({ name: x.name, team: toTeam(x.team!), goals: x.value, pj: 0 }))} /> : <Empty>Aún no hay goles registrados.</Empty>}</div>
           <div className="space-y-6">
             {st.assists.length > 0 && (
@@ -279,7 +279,7 @@ function RulesTab({ season }: { season: Season }) {
     </div>
   )
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <section className="space-y-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
         <h3 className="font-display text-xl font-extrabold">Puntos</h3>
         <div className="flex flex-wrap gap-4">
@@ -552,7 +552,7 @@ function TeamsTab({ season, league }: { season: Season; league: League }) {
   return (
     <Query q={q}>
       {(t) => (
-        <div className="grid gap-5 pt-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 pt-2 sm:grid-cols-2 lg:grid-cols-3">
           {t.rows.map((r) => (
             <Link key={r.teamId} href={`/equipos/${r.team.teamId}`} className="block">
               <TeamCard qualifyLimit={season.config.playoffs.qualified} data={{ team: toTeam(r.team), league: league.name, modality: league.modality, position: r.position, points: r.pts, dg: r.dg, coach: "", players: 0, form: r.form }} />

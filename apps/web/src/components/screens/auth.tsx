@@ -326,7 +326,7 @@ export function RegisterScreen() {
             </div>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Field label="Nombre completo" htmlFor="reg-name" error={fields.name}>
                 <Input id="reg-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!fields.name} />
@@ -516,7 +516,7 @@ export function SetupScreen() {
             <Field label="Nombre completo" htmlFor="s-aname" error={fields["admin.name"]}>
               <Input id="s-aname" autoFocus autoComplete="name" value={admin.name} onChange={(e) => setAdmin({ ...admin, name: e.target.value })} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Correo" htmlFor="s-aemail" error={fields["admin.email"]}>
                 <Input id="s-aemail" type="email" autoComplete="email" value={admin.email} onChange={(e) => setAdmin({ ...admin, email: e.target.value })} />
               </Field>

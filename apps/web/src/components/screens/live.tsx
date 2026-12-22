@@ -29,7 +29,7 @@ export function LiveScreen() {
               {live.length === 0 ? (
                 <EmptyState icon={RadioIcon} title="No hay partidos en juego" description={next.length ? `El siguiente empieza a las ${next[0]!.time}.` : "Hoy ya no hay más partidos."} />
               ) : (
-                <div className="grid gap-5 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
                   {live.map((m) => {
                     const { clock, period } = clockLabel(m.period, m.periodStartedAt, 25, now)
                     return (
@@ -40,7 +40,7 @@ export function LiveScreen() {
                   })}
                 </div>
               )}
-              <div className="grid gap-8 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
                 <Section title="Más tarde">
                   <MatchList matches={next} empty={<Empty>No quedan partidos por empezar hoy.</Empty>} />
                 </Section>

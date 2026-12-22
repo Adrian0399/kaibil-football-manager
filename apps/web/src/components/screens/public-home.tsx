@@ -95,7 +95,7 @@ export function PublicHomeScreen() {
 
       {i?.modules.envivo && (live.data?.length ?? 0) > 0 && (
         <Section title="En vivo" action={<Link href="/en-vivo" className="text-sm font-medium text-brand hover:underline">Ver todos</Link>}>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {live.data!.slice(0, 2).map((m) => {
               const { clock, period } = clockLabel(m.period, m.periodStartedAt, 25, now)
               return (
@@ -109,14 +109,15 @@ export function PublicHomeScreen() {
       )}
 
       <Section title="Ligas">
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {(leagues.data ?? []).map((l) => (
             <LeagueTop key={l.id} league={l} />
           ))}
         </div>
       </Section>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      {/* grid-cols-1: sin él, la columna crece al ancho de las filas y la página se desborda en celular */}
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <Section title="Próximos partidos" action={<Link href="/calendario" className="text-sm font-medium text-brand hover:underline">Calendario</Link>}>
           <MatchList matches={upcoming} empty={<Empty>Sin partidos esta semana.</Empty>} />
         </Section>

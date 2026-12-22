@@ -371,7 +371,7 @@ export function MatchScreen() {
             )}
 
             {tab === "alineaciones" && (
-              <div className="grid gap-6 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {[m.homeId, m.awayId].map((tid) => {
                   const players = m.lineups.filter((l) => l.seasonTeamId === tid && (l.checkedIn || l.starter))
                   const formation = players.find((p) => p.formation)?.formation ?? `${s.league.modality} 1-3-2-1`

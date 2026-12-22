@@ -41,7 +41,7 @@ export function AdminHubScreen() {
       <ScreenHeader title="Administrar" description={inst?.setupDone ? inst.name : ""} />
       <div className="space-y-6">
         <Onboarding />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {items
             .filter((i) => i.show !== false)
             .map(({ href, title, note, icon: Icon }) => (
@@ -239,7 +239,7 @@ function Validate() {
         rows.length === 0 ? (
           <EmptyState icon={ShieldCheckIcon} title="Nada por validar" description="Cuando un DT invite a un jugador nuevo, aparecerá aquí para revisar su foto, identificación y edad." />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {rows.map((p) => (
               <li key={p.rosterId} className="flex gap-4 rounded-2xl bg-card p-4 ring-1 ring-foreground/10">
                 <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted text-xs text-muted-foreground">
@@ -446,7 +446,7 @@ function SettingsForm({ initial }: { initial: Config }) {
           onChange={(t) => router.replace(`/admin/configuracion?tab=${t}`, { scroll: false })}
         />
         {tab === "marca" && (
-          <div className="grid gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 rounded-2xl bg-card p-5 ring-1 ring-foreground/10 sm:grid-cols-2">
             {(
               [
                 ["name", "Nombre comercial"],
