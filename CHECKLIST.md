@@ -19,6 +19,7 @@ Con esos tres resueltos se puede cobrar la instalación al primer dueño. La sec
 - Chrome real en escritorio (1280 px) y celular (390 px), con una cuenta de cada rol y los datos del seed (`pnpm --filter @kaibil/api seed:tkt`).
 - **147 comprobaciones en navegador: 146 bien, 1 aviso.** Además pasan 195 pruebas automáticas (62 domain, 10 contracts, 14 db, 109 API), `typecheck`, `lint` y el build de producción.
 - Los scripts quedaron en `e2e/auditoria/` para repetir todo con `npm run auditoria` (ver su README).
+- 2026-12-17: evidencia por rol con una captura por paso (público, administrador, capturista, árbitro, DT y jugador; 257 pasos) en `e2e/evidencia/` con `npm run evidencia`. Arma un PDF por rol y encontró las fallas 16 a 18.
 
 **Leyenda:** ✅ funciona · 🔧 tenía una falla: corregida y verificada · ⚠️ funciona, con un detalle · ❌ no existe todavía · ➖ no se probó en esta ronda
 
@@ -163,6 +164,10 @@ Con esos tres resueltos se puede cobrar la instalación al primer dueño. La sec
 | 13 | Baja | Usuarios: lista cortada en 100 sin aviso | `admin.tsx` |
 | 14 | Baja | Plantel en celular con nombres cortados | `player-row.tsx`, `team.tsx` |
 | 15 | Baja | "Armar alineación" sin partidos próximos | `home.tsx` |
+| 16 | Media | Liguilla: los partidos programados decían "Por definir / Cancha por definir", y el cuadro mostraba una fecha fija de demostración ("Sábado 28 de noviembre, 18:00") en el partido pendiente (encontrada el 2026-12-17) | `GET /seasons/:id/playoffs` trae fecha, hora y cancha; `leagues.tsx`, `bracket.tsx`; prueba en `competition.test.ts` |
+| 17 | Media | Inicio del capturista vacío ("No tienes partidos asignados hoy"). El del árbitro se iba a vaciar igual al acumular historia: sin rango, la API manda solo los 300 partidos más antiguos (2026-12-17) | `home.tsx`: pide los próximos 30 días y aparte las cédulas por firmar |
+| 18 | Baja | Tras crear la temporada nueva, la liga seguía mostrando la cerrada hasta recargar (2026-12-17) | `new-league.tsx` |
+| 19 | Media | En celular se desbordaban la portada (24 px), En vivo, el inicio del admin, los partidos del equipo y la alineación: las rejillas `grid lg:grid-cols-…` no tenían columna base y crecían al ancho del contenido. La auditoría anterior no lo veía porque medía con `innerWidth`, que Chrome agranda en emulación de celular (2026-12-18) | `grid-cols-1` en 34 rejillas de `components/screens/` |
 
 ## 11. Pendiente para vender
 
@@ -172,6 +177,13 @@ Con esos tres resueltos se puede cobrar la instalación al primer dueño. La sec
 - [ ] **Despliegue de producción.** Dockerfiles de web y API, `docker-compose` de una instancia (web, API, PostgreSQL y Caddy con HTTPS, HSTS, CSP y websocket en `/api/socket.io`), dominio o subdominio. `infra/` solo tiene el compose de desarrollo.
 - [ ] **Respaldos.** Copia diaria de PostgreSQL y de las fotos (`STORAGE_DIR`) fuera del servidor, con una restauración probada.
 - [ ] **Guardar el trabajo.** Todo lo de noviembre y diciembre (tiempo real, seed, calendario, arreglos de esta auditoría) está sin commit en `feat/base-tecnica`, y la rama no tiene remoto.
+
+### Hallazgos abiertos de la evidencia del 2026-12-18 (`e2e/evidencia/`)
+
+- [ ] **Delegado sin alta desde la app.** La API acepta el rol, pero ni el admin (Administrador, Árbitro, Capturista, DT) ni el DT pueden invitar a un delegado.
+- [ ] **El delegado ve "Jugador nuevo" y la API le responde 403.** O se le permite invitar jugadores de su equipo o se oculta la opción.
+- [ ] **"Capitán firmó" falso.** Al firmar el árbitro, la cédula dice "Capitán firmó" en los dos equipos; la firma del capitán no existe (el texto sale de `signedAt`).
+- [ ] **Selector de DT con solo 100 cuentas.** En Equipos › Editar, el selector carga `/users?limit=100` (orden alfabético) sin buscador: con más de 3,000 cuentas no se puede asignar a la mayoría.
 
 ### Importantes (antes del segundo cliente)
 
