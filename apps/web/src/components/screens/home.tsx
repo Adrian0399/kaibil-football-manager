@@ -114,15 +114,21 @@ function AdminHome({ name, today }: { name: string; today: string }) {
   )
 }
 
-function RefereeHome({ name, today }: { name: string; today: string }) {
-  const q = useApi<MatchListItem[]>(["matches", "mine"], "/matches?mine=true")
-  const all = q.data ?? []
+/** Fecha YYYY-MM-DD más n días. */
+const plusDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+
+/** Árbitro: sus partidos. Capturista: todos los partidos (puede registrar cualquiera). */
+function RefereeHome({ name, today, capturista }: { name: string; today: string; capturista: boolean }) {
+  // Siempre con rango: sin él la API manda solo los 300 partidos más antiguos y, con la historia, se pierden los de hoy
+  const agenda = useApi<MatchListItem[]>(["matches", "mine", "agenda", today], `/matches?mine=true&from=${today}&to=${plusDays(today, 30)}`)
+  const signing = useApi<MatchListItem[]>(["matches", "mine", "por-firmar"], "/matches?mine=true&status=finalizado")
+  const all = agenda.data ?? []
   const todays = all.filter((m) => m.date === today && !["validado", "forfeit", "cancelado"].includes(m.status))
   const later = all.filter((m) => m.date && m.date > today && ["programado", "reprogramado"].includes(m.status)).slice(0, 6)
-  const toSign = all.filter((m) => m.status === "finalizado")
+  const toSign = signing.data ?? []
   return (
     <>
-      <ScreenHeader title="Mis partidos" description={`${name}, árbitro. ${formatDate(today)}.`} />
+      <ScreenHeader title={capturista ? "Partidos" : "Mis partidos"} description={`${name}, ${capturista ? "capturista" : "árbitro"}. ${formatDate(today)}.`} />
       <div className="space-y-8">
         <NoticeBar tone="info">
           <span className="inline-flex items-center gap-1.5">
@@ -136,7 +142,7 @@ function RefereeHome({ name, today }: { name: string; today: string }) {
         )}
         <Section title="Hoy">
           {todays.length === 0 ? (
-            <Empty>No tienes partidos asignados hoy.</Empty>
+            <Empty>{capturista ? "No hay partidos hoy." : "No tienes partidos asignados hoy."}</Empty>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               {todays.map((m) => (
@@ -161,7 +167,7 @@ function RefereeHome({ name, today }: { name: string; today: string }) {
           )}
         </Section>
         <Section title="Próximos">
-          <MatchList matches={later} empty={<Empty>Sin partidos próximos asignados.</Empty>} />
+          <MatchList matches={later} empty={<Empty>{capturista ? "Sin partidos próximos." : "Sin partidos próximos asignados."}</Empty>} />
         </Section>
       </div>
     </>
@@ -328,7 +334,7 @@ function Home() {
   const today = useToday()
   if (!user || !today) return null
   const first = user.name.split(" ")[0]!
-  if (role === "arbitro" || role === "asistente") return <RefereeHome name={user.name} today={today} />
+  if (role === "arbitro" || role === "asistente") return <RefereeHome name={user.name} today={today} capturista={role === "asistente"} />
   if ((role === "dt" || role === "delegado") && user.teamIds[0]) return <CoachTeams name={first} teamIds={user.teamIds} />
   if (role === "jugador" && user.playerId) return <PlayerHome name={first} playerId={user.playerId} />
   if (role === "admin") return <AdminHome name={first} today={today} />

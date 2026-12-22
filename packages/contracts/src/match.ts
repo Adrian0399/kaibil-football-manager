@@ -50,7 +50,7 @@ export const MatchQuery = z
     /** Rango (incluye ambos extremos) para el calendario mensual */
     from: isoDate.optional(),
     to: isoDate.optional(),
-    /** Solo los míos: árbitro asignado, equipos del DT o del jugador */
+    /** Solo los míos: árbitro asignado, equipos del DT o del jugador. Admin y capturista: todos */
     mine: z.enum(["true", "false"]).optional(),
     leagueId: id.optional(),
     seasonId: id.optional(),
